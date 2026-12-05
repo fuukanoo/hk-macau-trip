@@ -159,6 +159,7 @@ function libPlace(name) {
 }
 /* 項目 → 場所情報（座標・写真・エリア）。ライブラリ優先、なければ項目に保存された座標。 */
 function placeOf(it) {
+  if (it.cand && window.CANDS && CAND_BY[it.cand]) return candPlace(CAND_BY[it.cand]);
   const lib = libPlace(it.name);
   if (lib) return { ...lib, ph: lib.k };
   if (it.lat && it.lng) return { k: null, ph: null, q: it.name, lat: +it.lat, lng: +it.lng, area: '' };
@@ -300,7 +301,7 @@ function hotelCard(h) {
 function footer() {
   const keys = Object.keys(S.credits);
   return `<footer><details><summary>写真・地図の出典</summary><ul>
-    ${keys.map((k) => S.credits[k].map((c) => `<li>${esc((PLACE_BY_K[k] || { names: [k] }).names[0])}: <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.author)}</a> / ${esc(c.license)}</li>`).join('')).join('')}
+    ${keys.map((k) => S.credits[k].map((c) => `<li>${esc(k.startsWith('c-') && window.CANDS ? ((window.CANDS.find((c) => 'c-' + c.id === k) || {}).name || k) : (PLACE_BY_K[k] || { names: [k] }).names[0])}: <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.author)}</a> / ${esc(c.license)}</li>`).join('')).join('')}
     <li>地図: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</li>
     <li>写真: Wikimedia Commons（各ライセンスに従う）</li></ul></details></footer>`;
 }
