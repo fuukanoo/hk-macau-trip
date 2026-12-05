@@ -318,7 +318,8 @@ function renderShiori() {
 
   const items = day.items.map((it, i) => {
     const p = placeOf(it), ph = photosOf(p)[0];
-    const leg = it.move && i > 0 ? `<li class="leg"><span class="ic">${moveIcon(it.move)}</span>${esc(it.move)}</li>` : '';
+    const fy = fareYen(it.fare);
+    const leg = it.move && i > 0 ? `<li class="leg"><span class="ic">${moveIcon(it.move)}</span><span>${esc(it.move)}</span>${fy ? `<b class="fare">${esc(fy)}</b>` : ''}</li>` : '';
     return `${leg}<li class="ev" data-act="open" data-kind="item" data-id="${esc(it.id)}">
       <span class="node">${i + 1}</span>
       ${ph ? imgTag(ph, 'th', '76px') : placeholder(it.name, 'th')}
@@ -440,7 +441,7 @@ ${label}`;
   segs.forEach((g) => {
     paths += `<path class="route-path" style="--len:${Math.ceil(g.len * 1.1)};animation-delay:${0.15 + g.i * 0.18}s" d="M${g.a.x} ${g.a.y}Q${g.cx} ${g.cy} ${g.b.x} ${g.b.y}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`;
     if (!g.b.it.move) return;
-    const txt = String(g.b.it.move), w = Math.min(150, tw(txt, 10.5) + 16);
+    const fy = fareYen(g.b.it.fare), txt = String(g.b.it.move) + (fy ? ` · ${fy}` : ''), w = Math.min(196, tw(txt, 10.5) + 16);
     const ov = (r1) => boxes.reduce((s2, r2) => s2 + Math.max(0, Math.min(r1.x + r1.w, r2.x + r2.w) - Math.max(r1.x, r2.x)) * Math.max(0, Math.min(r1.y + r1.h, r2.y + r2.h) - Math.max(r1.y, r2.y)), 0);
     let best = null, bestOv = Infinity;
     search: for (const off of [0, -15, 15, -28, 28]) for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78]) {
@@ -587,6 +588,17 @@ function openItem(id) {
   const f = findItem(id); if (!f) return;
   const di = S.data.days.indexOf(f.day);
   openPanel({ name: f.it.name, sub: [f.it.time, f.it.text].filter(Boolean).join(' · '), place: placeOf(f.it), day: f.day, item: id, color: DAYC[di % DAYC.length] });
+  $('#pn-body').innerHTML = fareBox(f.it);
+}
+/* 場所パネルの下: ここまでの移動の運賃（一覧は円の1行だけ、内訳と現地通貨はここで段階開示） */
+function fareBox(it) {
+  const fr = parseFare(it.fare);
+  if (!it.move && !fr) return '';
+  return `<div class="fare-box">
+    <div class="fb-h">${moveIcon(it.move)}<span>ここまでの移動</span></div>
+    <div class="fb-main"><b>${esc(it.move || '')}</b>${fr ? `<span class="fb-yen num">${esc(fareYen(it.fare))}</span>` : ''}</div>
+    ${fr && fr.cur !== 'JPY' && fr.amt ? `<div class="fb-loc num">${esc(localTxt(fr))}${fr.per === '人' ? '/人' : '/' + esc(fr.per)} · 1${CUR[fr.cur].sym} = ${FX[fr.cur].toFixed(2)}円（${fxDate(FX.at)}）</div>` : ''}
+    ${it.fareNote ? `<p class="fb-note">${esc(it.fareNote)}</p>` : ''}</div>`;
 }
 function openThing(kind, id) {
   buzz();
@@ -953,7 +965,7 @@ const SCHEMA = {
   fextra: { t: '注意・料金・公式', f: [['notes', '注意（1行に1つ）', 'lines'], ['fees', '料金内訳 1人分（例: 運賃 10630）', 'lines'], ['links', '公式リンク（例: 運賃規則 https://…）', 'lines']] },
   pax: { t: '搭乗者', f: [[['nick', '呼び名', 'text', true], ['name', '氏名（ローマ字）', 'text']], ['tkt', 'eチケット番号', 'text'], [['seat', '座席（例: 32A）', 'text'], ['gate', '搭乗口（例: 23）', 'text']]] },
   spot: { t: 'スポット', f: [['name', '名前', 'text', true], ['area', 'エリア'], ['memo', 'ひとこと']] },
-  item: { t: '予定', f: [[['time', '時刻', 'text'], ['name', '場所', 'text', true]], ['text', 'ひとこと'], ['move', 'ここまでの移動（例: バス 約1時間）']] },
+  item: { t: '予定', f: [[['time', '時刻', 'text'], ['name', '場所', 'text', true]], ['text', 'ひとこと'], ['move', 'ここまでの移動（例: バス 約1時間）'], [['fare', '運賃（例: HK$65 / MOP 70/台）', 'text'], ['fareNote', '運賃の内訳・補足', 'text']]] },
   flight: { t: 'フライト', f: [[['code', '便名', 'text', true], ['date', '日付', 'date']], [['from', '出発', 'text'], ['dep', '時刻', 'text']], [['to', '到着', 'text'], ['arr', '時刻', 'text']], [['price', '¥/人', 'num'], ['who', '誰が', 'text']], [['status', '状態（例: 予約済み）', 'text'], ['pnr', '予約番号', 'text']]] },
   budget: { t: '予算', f: [['key', '項目', 'text', true], ['amount', '金額 ¥/人', 'num'], ['approx', '概算（約）', 'bool']] },
   day: { t: 'この日', f: [['title', 'タイトル', 'text', true], ['city', '泊まる都市', 'opts', false, ['マカオ', '香港']]] },
@@ -1214,6 +1226,7 @@ async function boot() {
   await gate();   // 通るまでは本体（端末キャッシュ・ストア取得とも）に触れない
   $('#pn-gmap').innerHTML = I.ext; $('#pn-close').innerHTML = I.x; $('#pn-walica').innerHTML = I.wallet;
   $('#fab-walica').innerHTML = `${I.wallet}<span>Walica</span>`;
+  $('#fx-btn').innerHTML = `${I.yen}<span>換算</span>`;
   renderFab();
   S.data = normalize(cached() || JSON.parse(JSON.stringify(window.SEED)));
   // 写真クレジット
@@ -1225,6 +1238,8 @@ async function boot() {
   render();
   await refresh();
   prefetchPasses();
+  // 為替: 起動時に1回取り直す（取れたら円表示を描き直す。取れなければ保存済みレートのまま）
+  loadFx(true).then((fx) => { if (fx.live && $('#sheet').hidden) render(); });
   $('#pass-file').addEventListener('change', (e) => onPassFile(e.target.files && e.target.files[0]));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;

@@ -550,3 +550,47 @@ html.ap-on body { overflow: hidden; }
 .ap-ed svg { width: 13px; height: 13px; }
 .ap-ed:active { transform: scale(.92); }
 .fd-pax .nm b .seat { font: 700 11px var(--num); font-style: normal; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(43,140,131,.13); color: var(--teal); vertical-align: 2px; }
+
+/* ============ 移動の運賃（一覧は「時間＋円」の1行。手本: Google マップの経路案内の「所要・運賃」行） ============ */
+.leg > span:not(.ic) { min-width: 0; }
+.leg .fare { font: 700 12px var(--num); color: var(--ink); background: rgba(196,154,58,.16); padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+.fare-box { margin: 4px 18px 24px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--card); box-shadow: var(--shadow); }
+.fb-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--mute); letter-spacing: .04em; }
+.fb-h svg { width: 14px; height: 14px; color: var(--c, var(--ink-2)); }
+.fb-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.fb-main b { font-size: 16px; }
+.fb-yen { font-size: 22px; font-weight: 700; }
+.fb-loc { margin-top: 2px; font-size: 12px; color: var(--ink-2); text-align: right; }
+.fb-note { margin: 10px 0 0; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+
+/* ============ 通貨換算（手本: Google 検索の通貨換算カード＋XE のクイック金額） ============ */
+.fx-btn { position: absolute; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 14px); height: 34px; padding: 0 12px 0 9px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; background: var(--card); box-shadow: var(--shadow); font-size: 12px; font-weight: 700; color: var(--ink); transition: transform .2s var(--spring); }
+.fx-btn svg { width: 16px; height: 16px; color: var(--gold); }
+.fx-btn:active { transform: scale(.92); }
+@media (max-width: 400px) { .fx-btn span { display: none; } .fx-btn { padding: 0 9px; } }
+.fx-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.fx-top h3 { margin: 0; font-size: 18px; font-weight: 900; }
+.fx-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(30,43,74,.07); }
+.fx-seg button { display: grid; justify-items: center; padding: 7px 4px; border-radius: 12px; transition: background .2s, box-shadow .2s; }
+.fx-seg button b { font: 700 16px var(--num); }
+.fx-seg button span { font-size: 11px; color: var(--mute); font-weight: 700; }
+.fx-seg button[aria-selected="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(30,43,74,.14); }
+.fx-card { margin-top: 14px; padding: 16px; border-radius: 18px; border: 1.5px solid var(--line); background: #fff; }
+.fx-eq { font-size: 15px; color: var(--ink-2); font-weight: 700; }
+.fx-big { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 14px; }
+.fx-big b { font: 700 clamp(38px, 12vw, 52px)/1.05 var(--num); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.fx-big span { font-size: 18px; font-weight: 700; color: var(--ink-2); }
+.fx-in { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 14px; margin-top: 8px; }
+.fx-in:focus-within { border-color: var(--ink); box-shadow: 0 0 0 4px rgba(30,43,74,.08); }
+.fx-in input { flex: 1; min-width: 0; border: 0; outline: 0; font: 700 20px var(--num); color: var(--ink); background: none; }
+.fx-in span { font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.fx-chips { display: flex; gap: 6px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+.fx-chips button { flex: 1 0 auto; height: 38px; padding: 0 12px; border-radius: 999px; background: rgba(30,43,74,.06); font: 700 14px var(--num); color: var(--ink); transition: transform .2s var(--spring), background .2s; }
+.fx-chips button .fx-u { font-size: 11px; color: var(--mute); margin-right: 2px; }
+.fx-chips button.on { background: var(--ink); color: #fff; }
+.fx-chips button.on .fx-u { color: rgba(255,255,255,.7); }
+.fx-chips button:active { transform: scale(.93); }
+.fx-src { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 14px 2px 0; font-size: 12px; color: var(--mute); }
+.fx-src b { color: var(--ink); }
+.fx-src .live { color: var(--teal); font-weight: 700; }
+.fx-src .old { color: #9A7420; font-weight: 700; }
