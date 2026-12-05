@@ -277,6 +277,14 @@ body.panel-open #panel { transform: none; }
 .lb-cap a { color: inherit; }
 .lb-cnt { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 22px); left: 0; right: 0; text-align: center; color: #fff; font: 700 13px var(--num); pointer-events: none; }
 #lb .iconbtn { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 12px; background: rgba(255,255,255,.14); color: #fff; }
+/* 前後の矢印: 常時表示（手本: Google フォト／Airbnb の写真ビューア）。端では薄くして押せない */
+.lb-nav { position: absolute; top: 50%; width: 44px; height: 44px; margin-top: -10px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.16); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); transition: transform .2s var(--spring), opacity .2s, background .2s; }
+.lb-nav svg { width: 20px; height: 20px; }
+.lb-nav.p { left: 12px; } .lb-nav.n { right: 12px; }
+.lb-nav:hover { background: rgba(255,255,255,.28); }
+.lb-nav:active { transform: scale(.88); }
+.lb-nav:disabled { opacity: .25; pointer-events: none; }
+@media (min-width: 720px) { .lb-nav { width: 52px; height: 52px; } .lb-nav.p { left: 24px; } .lb-nav.n { right: 24px; } }
 
 /* ============ FABs ============ */
 .fab { position: fixed; z-index: 70; bottom: calc(var(--safe-b) + 18px); height: 52px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px 0 16px; font-weight: 700; font-size: 14px; text-decoration: none; box-shadow: 0 8px 24px -6px rgba(30,43,74,.35), 0 2px 6px rgba(30,43,74,.12); transition: transform .4s var(--spring), opacity .25s, background .25s, color .25s; }

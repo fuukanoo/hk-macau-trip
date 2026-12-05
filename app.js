@@ -545,19 +545,28 @@ function openThing(kind, id) {
 function openLightbox(phs, idx) {
   if (!phs.length) return;
   const lb = $('#lb');
+  const many = phs.length > 1;
   lb.innerHTML = `<div class="lb-track">${phs.map((x) => `<figure><img src="${x.file}" alt="" decoding="async"></figure>`).join('')}</div>
-    <div class="lb-cnt"></div><div class="lb-cap"></div><button class="iconbtn" data-act="lb-close" aria-label="閉じる">${I.x}</button>`;
+    <div class="lb-cnt"></div><div class="lb-cap"></div><button class="iconbtn" data-act="lb-close" aria-label="閉じる">${I.x}</button>
+    ${many ? `<button class="lb-nav p" data-act="lb-go" data-dir="-1" aria-label="前の写真">${I.l}</button><button class="lb-nav n" data-act="lb-go" data-dir="1" aria-label="次の写真">${I.r}</button>` : ''}`;
   lb.hidden = false;
   const tr = $('.lb-track', lb);
   const upd = () => {
     const i = Math.round(tr.scrollLeft / tr.clientWidth), c = phs[i] || phs[0];
     $('.lb-cnt', lb).textContent = `${i + 1} / ${phs.length}`;
     $('.lb-cap', lb).innerHTML = `© <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.author)}</a> · ${esc(c.license)} · Wikimedia Commons`;
+    if (many) { $('.lb-nav.p', lb).disabled = i <= 0; $('.lb-nav.n', lb).disabled = i >= phs.length - 1; }
   };
   tr.addEventListener('scroll', upd, { passive: true });
   requestAnimationFrame(() => { tr.scrollLeft = idx * tr.clientWidth; upd(); });
 }
 const closeLightbox = () => { $('#lb').hidden = true; $('#lb').innerHTML = ''; };
+/* 前後の写真へ（矢印ボタン・キーボード ←/→）。端では止まる */
+function lightboxGo(dir) {
+  const tr = $('#lb .lb-track'); if (!tr) return;
+  const n = tr.children.length, i = Math.round(tr.scrollLeft / tr.clientWidth), j = Math.min(n - 1, Math.max(0, i + dir));
+  if (j !== i) { tr.scrollTo({ left: j * tr.clientWidth, behavior: 'smooth' }); buzz(); }
+}
 
 /* ================= edit ================= */
 const SCHEMA = {
@@ -691,6 +700,7 @@ document.addEventListener('click', (e) => {
   if (a === 'close-panel') return closePanel();
   if (a === 'lb') return openLightbox(photosOf(S.ctx && S.ctx.place), Number(el.dataset.i));
   if (a === 'lb-close') return closeLightbox();
+  if (a === 'lb-go') return lightboxGo(Number(el.dataset.dir));
   if (a === 'toggle-edit') { const on = document.body.classList.toggle('editing'); buzz(); renderFab(); toast(on ? '編集モード' : '編集を終了'); return; }
   if (a === 'edit') return openForm(el.dataset.kind, el.dataset.id, el.dataset.day);
   if (a === 'add') return openForm(el.dataset.kind, null, el.dataset.day);
@@ -704,6 +714,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', (e) => {
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !$('#lb').hidden) { e.preventDefault(); return lightboxGo(e.key === 'ArrowLeft' ? -1 : 1); }
   if (e.key !== 'Escape') return;
   if (!$('#lb').hidden) return closeLightbox();
   if (!$('#sheet').hidden) return closeSheet();
