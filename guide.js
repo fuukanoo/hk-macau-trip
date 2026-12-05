@@ -27,7 +27,7 @@ window.SRC = {
 
 window.FLOWS = [
   {
-    id: 'go', date: '2027-03-10', flight: 'HX607', title: '行き', from: '成田', to: 'ベネチアン',
+    id: 'go', date: '2027-03-10', tz: 'JST', flight: 'HX607', title: '行き', from: '成田', to: 'ベネチアン',
     lead: '成田 T1 → 香港 → 大橋バス → マカオ',
     steps: [
       { d: '2027-03-08', t: '09:05', k: 'phone', at: 'オンラインチェックイン', do: '香港航空の公式サイトかアプリで。出発48時間前から', bring: ['予約番号', 'パスポート'], tip: '座席はこのとき無料で選べる席がある。締切は 3/10 07:35（出発90分前）', link: 'checkin', src: ['hxPR'] },
@@ -36,15 +36,15 @@ window.FLOWS = [
       { t: '07:40', k: 'shield', at: '保安検査 → 出国審査', do: '機内持ち込みは 7kg×1個まで', bring: ['パスポート', '搭乗券'], src: ['hxPR', 'hxRestrict'] },
       { t: '08:45', k: 'gate', at: '搭乗口', do: '出発20分前に閉まる', live: 'gate', flight: 'HX607' },
       { t: '09:05', k: 'plane', at: 'HX607 出発', do: '機内は軽食あり・約5時間35分', flight: 'HX607' },
-      { t: '13:40', k: 'land', at: '香港空港 T1 到着', do: '入境審査 → 荷物を受け取って到着ロビーへ', place: 'hkg1' },
-      { t: '14:30頃', k: 'bus', at: 'B4 バス → 大橋の香港口岸', do: '空港のバス乗り場から約10分', fare: 'HK$9.8', place: 'hkg1', src: ['tdHZMB', 'tdData'] },
-      { t: '14:45頃', k: 'ticket', at: '港珠澳大橋 香港口岸', do: '出境審査 → 窓口か券売機で切符 → 大橋バス', fare: 'HK$65', tip: '24時間運行・5〜15分おき。予約は不要（当日買える）', place: 'hzmbhk', src: ['tdHZMB', 'dsatBus', 'dsatGuide'], more: 'bridge' },
-      { t: '15:30頃', k: 'bus', at: '大橋バス（約35〜45分）→ マカオ口岸', do: '入境審査 → ベネチアンの無料シャトルへ', fare: '無料', tip: 'ホテルのシャトルは平日 10:00〜21:00・13〜15分おき', place: 'hzmbmo', src: ['vmBus'] },
-      { t: '16:00頃', k: 'bed', at: 'ベネチアン・マカオ', do: 'チェックイン', place: 'venetian' },
+      { t: '13:40', tz: 'HKT', k: 'land', at: '香港空港 T1 到着', do: '入境審査 → 荷物を受け取って到着ロビーへ', place: 'hkg1' },
+      { t: '14:30頃', tz: 'HKT', k: 'bus', at: 'B4 バス → 大橋の香港口岸', do: '空港のバス乗り場から約10分', fare: 'HK$9.8', place: 'hkg1', src: ['tdHZMB', 'tdData'] },
+      { t: '14:45頃', tz: 'HKT', k: 'ticket', at: '港珠澳大橋 香港口岸', do: '出境審査 → 窓口か券売機で切符 → 大橋バス', fare: 'HK$65', tip: '24時間運行・5〜15分おき。予約は不要（当日買える）', place: 'hzmbhk', src: ['tdHZMB', 'dsatBus', 'dsatGuide'], more: 'bridge' },
+      { t: '15:30頃', tz: 'HKT', k: 'bus', at: '大橋バス（約35〜45分）→ マカオ口岸', do: '入境審査 → ベネチアンの無料シャトルへ', fare: '無料', tip: 'ホテルのシャトルは平日 10:00〜21:00・13〜15分おき', place: 'hzmbmo', src: ['vmBus'] },
+      { t: '16:00頃', tz: 'HKT', k: 'bed', at: 'ベネチアン・マカオ', do: 'チェックイン', place: 'venetian' },
     ],
   },
   {
-    id: 'back', date: '2027-03-14', flight: 'UO652', title: '帰り', from: '尖沙咀', to: '成田',
+    id: 'back', date: '2027-03-14', tz: 'HKT', flight: 'UO652', title: '帰り', from: '尖沙咀', to: '成田',
     lead: 'ホテル → A21 バス → 香港 T2 → 成田',
     steps: [
       { d: '2027-03-12', t: '14:55', k: 'phone', at: 'オンラインチェックイン', do: 'HK Express のサイトかアプリで。出発48時間前から', bring: ['予約番号（岡崎）', 'パスポート'], tip: '締切は 3/14 13:40（75分前）。座席指定は有料', link: 'checkin', src: ['hkeCI', 'hkeSeat'] },

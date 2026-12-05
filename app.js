@@ -931,7 +931,6 @@ const flowOf = (id) => (window.FLOWS || []).find((x) => x.id === id);
 const flowForDate = (date) => (window.FLOWS || []).find((x) => x.date === date);
 const flightByCode = (code) => S.data.flights.find((x) => x.code === code);
 const srcLinks = (keys) => (keys || []).map((k) => window.SRC[k]).filter(Boolean);
-const nowHM = () => { const t = new Date(); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
 /* 交通費の合計（1人・円）: 「/台」は4人で割る */
 function flowCost(fl) {
   let y = 0;
@@ -945,18 +944,23 @@ function flowCta(fl) {
     <span class="fc-tx"><small>当日の流れ · ${esc(fl.title)}</small><b>${esc(fl.lead)}</b><em class="num">${esc(first.t)} → ${esc(last.t)} · ${fl.steps.length}ステップ</em></span>
     <span class="go">${I.r}</span></button>`;
 }
+/* Step の絶対時刻（その土地の時刻 → UTC）。端末の時間帯に左右されない */
+function stepMs(fl, st) {
+  const [y, mo, d] = String(st.d || fl.date).split('-').map(Number), [h, mi] = String(st.t).slice(0, 5).split(':').map(Number);
+  return Date.UTC(y, mo - 1, d, h - TZO[st.tz || fl.tz || 'JST'], mi);
+}
 function stepState(fl, st, i, nowIdx) {
-  const today = todayStr();
-  if (st.d) return today > st.d || today >= fl.date ? 'done' : (today === st.d ? 'now' : '');
-  if (today !== fl.date) return today > fl.date ? 'done' : '';
+  const now = Date.now(), firstMain = fl.steps.find((x) => !x.d);
+  if (st.d) return now < stepMs(fl, st) ? '' : (now < stepMs(fl, firstMain) - 12 * 36e5 ? 'now' : 'done');
+  if (nowIdx < 0) return now > stepMs(fl, fl.steps[fl.steps.length - 1]) ? 'done' : '';
   return i < nowIdx ? 'done' : (i === nowIdx ? 'now' : '');
 }
 function flowBody(fl) {
   const f = flightByCode(fl.flight);
-  const today = todayStr(), hmNow = nowHM();
-  // 当日は「いま」の段を出す: 時刻（"14:30頃" も先頭の hh:mm で比べる）が過ぎた次の段
+  // 当日（最初の段の6時間前〜最後の段まで）は「いま」の段を出す: まだ来ていない最初の段。"14:30頃" も先頭の hh:mm で比べる
+  const now = Date.now(), main0 = fl.steps.find((x) => !x.d), lastS = fl.steps[fl.steps.length - 1];
   let nowIdx = -1;
-  if (today === fl.date) { nowIdx = fl.steps.findIndex((st) => !st.d && String(st.t).slice(0, 5) > hmNow); if (nowIdx < 0) nowIdx = fl.steps.length; }
+  if (now > stepMs(fl, main0) - 6 * 36e5 && now <= stepMs(fl, lastS)) nowIdx = fl.steps.findIndex((st) => !st.d && stepMs(fl, st) > now);
   const cost = flowCost(fl);
   const main = fl.steps.filter((x) => !x.d), first = main[0], last = main[main.length - 1];
   const steps = fl.steps.map((st, i) => {
