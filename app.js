@@ -237,7 +237,7 @@ function hotelCard(h) {
     <div style="position:relative">${carousel(h.name, p, '(min-width:720px) 330px, 100vw')}
     ${h.fav ? `<span class="stamp">${I.star}本命</span>` : ''}${edbar('hotel', h.id)}</div>
     <div class="meta"><h3>${esc(h.name)}</h3><p>${esc([h.area, h.memo].filter(Boolean).join(' · '))}</p>
-    <p class="price"><b>${yen(h.price)}</b><span>/人</span><em>${esc(h.nights)}泊</em></p></div></article>`;
+    <p class="price"><b>${yen(h.price)}</b><span>/人</span><em>${esc(h.nights)}泊分</em></p></div></article>`;
 }
 
 function footer() {
@@ -362,8 +362,10 @@ function schematic(day, color) {
     Object.assign(o, { name, below, lx: box.x + w / 2, ly: box.y + 12.5 });
     o.hotel = S.data.hotels.find((x) => { const hp = placeOf(x); return hp && hp.k && hp.k === o.p.k; });
     if (o.hotel) {
-      o.px = o.x > W - 100 ? o.x - 81 : o.x + 15; o.py = below ? o.y - 24 : o.y + 6;
-      boxes.push({ x: o.px, y: o.py, w: 66, h: 18 });
+      // 価格タグ: 何の費用かを必ず添える（ベッド＋「宿 ¥…/人」）
+      o.ptxt = `宿 ${yen(o.hotel.price)}/人`; o.pw = Math.ceil(tw(o.ptxt, 10.5) + 24);
+      o.px = o.x + 15 + o.pw > W - 4 ? o.x - 15 - o.pw : o.x + 15; o.py = below ? o.y - 24 : o.y + 6;
+      boxes.push({ x: o.px, y: o.py, w: o.pw, h: 18 });
     }
   });
   // にぎわいエリア（点線）
@@ -411,7 +413,9 @@ ${label}`;
   // ピン（ホテルは値段つき）
   const pins = pts.map((o, n) => {
     const h = o.hotel, px = o.px, py = o.py;
-    const price = h ? `<g><rect x="${px}" y="${py}" width="66" height="18" rx="9" fill="#C49A3A"/><text x="${px + 33}" y="${py + 13}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff" font-family="DM Sans, sans-serif">${yen(h.price)}</text></g>` : '';
+    const price = h ? `<g class="ptag" aria-label="${esc(o.ptxt)}（${esc(h.nights)}泊の1人分）"><rect x="${px}" y="${py}" width="${o.pw}" height="18" rx="9" fill="#C49A3A"/>
+      <g transform="translate(${px + 6} ${py + 3.5})" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 10V2M1 7h11v3M12 7V5.5A1.5 1.5 0 0 0 10.5 4H6v3"/><circle cx="3.6" cy="5" r="1.1" fill="#fff" stroke="none"/></g>
+      <text x="${px + 21}" y="${py + 13}" font-size="10.5" font-weight="700" fill="#fff">${esc(o.ptxt)}</text></g>` : '';
     return `<g class="pin pop" style="animation-delay:${0.1 + n * 0.16}s" data-act="open" data-kind="item" data-id="${esc(o.it.id)}">
       <circle class="b" cx="${o.x}" cy="${o.y}" r="13" fill="${color}" stroke="#fff" stroke-width="3"/>
       <text x="${o.x}" y="${o.y + 4.5}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff" font-family="DM Sans, sans-serif">${o.i + 1}</text>
@@ -547,7 +551,7 @@ function openThing(kind, id) {
   if (kind === 'flight') return openFlight(id);
   if (kind === 'hotel') {
     const h = S.data.hotels.find((x) => x.id === id); if (!h) return;
-    openPanel({ name: h.name, sub: `${yen(h.price)}/人 · ${h.nights}泊${h.area ? ' · ' + h.area : ''}`, place: placeOf(h), color: cityColor(h.city), hotel: h.id });
+    openPanel({ name: h.name, sub: `宿 ${yen(h.price)}/人（${h.nights}泊分）${h.area ? ' · ' + h.area : ''}`, place: placeOf(h), color: cityColor(h.city), hotel: h.id });
     $('#pn-body').innerHTML = hotelBook(h);
     return;
   }
