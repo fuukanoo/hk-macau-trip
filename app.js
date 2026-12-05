@@ -59,6 +59,17 @@ const I = {
   yen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l5 7 5-7M12 11v9M8 13h8M8 16.5h8"/></svg>',
   swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>',
   alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
+  desk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="9" width="11" height="11" rx="2"/><path d="M8.5 9V6a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v3M8 20v1.5M13 20v1.5M19 21V11"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+  gate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M2 21h20M12 12h.01"/><path d="M16 7h3v14"/></svg>',
+  land: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M4.5 9.5l2-1 3 2.5 3.5-1.2-4.6-5 2.4-.9 6.6 4.2 3.4-1.1a1.6 1.6 0 0 1 1 3L6.6 14.6 3 11z"/></svg>',
+  ticket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2.5"/></svg>',
+  bed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V6M3 14h18v5M21 14v-2.5A2.5 2.5 0 0 0 18.5 9H11v5"/><circle cx="7" cy="10.5" r="1.8"/></svg>',
+  card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>',
+  bag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="14" height="13" rx="2.5"/><path d="M9 7V4.5h6V7M9 20v1.5M15 20v1.5"/></svg>',
+  wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.3a5 5 0 0 1 7 0M12 20h.01"/></svg>',
+  steps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 7v10M10 5h10M10 12h10M10 19h10"/><circle cx="5" cy="12" r="1"/></svg>',
 };
 
 /* ================= utils ================= */
@@ -243,6 +254,7 @@ function renderPlan() {
 
   <section class="blk" id="flights"><div class="h2row"><h2>フライト</h2></div>
     <div class="tickets">${flights}</div>${addbtn('flight', 'フライトを追加')}</section>
+  ${prepSection()}
 
   <section class="blk" id="budget"><div class="h2row"><h2>予算</h2><small>1人あたり</small></div>
     <div class="budget">
@@ -338,6 +350,7 @@ function renderShiori() {
     <div class="dayhead"><div><h2>${esc(day.title || day.city || '')}</h2><p>${md(day.date)} ${wd(day.date)}${day.city ? ` · ${esc(day.city)}` : ''}</p></div>${edbar('day', day.id)}</div>
     <p class="edhint">編集モード · 保存すると全員に反映</p>
     ${dayFlights.length ? `<div class="day-flights">${dayFlights.map((f) => ticketHtml(f, true)).join('')}</div>` : ''}
+    ${flowForDate(day.date) ? flowCta(flowForDate(day.date)) : ''}
     <div class="schem">${schematic(day, c)}<button class="open-map" data-act="day-map">${I.map}<span>地図で見る</span>${I.r}</button></div>
     <ol class="tl">${items}</ol>
     ${addbtn('item', '予定を追加', `data-day="${esc(day.id)}"`)}
@@ -481,6 +494,7 @@ function render(dir) {
   bindCarousels();
   // 開いている詳細・空港モードも最新のデータで描き直す
   if (S.ctx && S.ctx.flight) { const f = S.data.flights.find((x) => x.id === S.ctx.flight); if (f) { const st = $('#pn-body').scrollTop; $('#pn-body').innerHTML = flightBody(f); $('#pn-body').scrollTop = st; } else closePanel(); }
+  if (S.ctx && S.ctx.flow) { const fl = flowOf(S.ctx.flow); if (fl) { const st = $('#pn-body').scrollTop; $('#pn-body').innerHTML = flowBody(fl); $('#pn-body').scrollTop = st; } }
   if (S.ctx && S.ctx.hotel) { const h = S.data.hotels.find((x) => x.id === S.ctx.hotel); if (h) $('#pn-body').innerHTML = hotelBook(h); }
   if (S.ap && !$('#ap').hidden) { const f = S.data.flights.find((x) => x.id === S.ap.f); if (f && (f.pax || []).length) openAirport(S.ap.f, S.ap.p); else closeAirport(); }
   const sel = document.querySelector('.dchip[aria-selected="true"]');
@@ -658,7 +672,9 @@ function gateClose(f) {
 }
 /* Wallet の搭乗券の「GATE / SEAT / BOARDING」の段。空欄は「当日表示で確認」 */
 function seatGateRow(f, p, big) {
-  const g = gateOf(f, p), seat = p && /^\d{1,2}[A-K]$/i.test(String(p.seat || '').trim()) ? p.seat : '';
+  const okSeat = (x) => /^\d{1,2}[A-K]$/i.test(String((x && x.seat) || '').trim());
+  // p なし（フライト詳細の先頭）は全員の座席を並べる
+  const g = gateOf(f, p), seat = p ? (okSeat(p) ? p.seat : '') : (f.pax || []).filter(okSeat).map((x) => x.seat).join(' ');
   const cell = (label, v, wait) => `<div class="sg-c ${v ? '' : 'wait'}"><span>${label}</span>${v ? `<b>${esc(v)}</b>` : `<em>${wait}</em>`}</div>`;
   return `<div class="sg ${big ? 'big' : ''}">${cell('搭乗口', g, '当日表示で確認')}${cell('座席', seat, 'チェックイン後')}${cell('搭乗締切', gateClose(f), '—')}</div>`;
 }
@@ -684,6 +700,7 @@ function flightBody(f) {
     ${ci || f.checkin || f.manage ? `<div class="fd-ci ${ci ? ci.cls : ''}">
       ${ci ? `<div class="fd-ci-h"><span>オンラインチェックイン</span><em>${esc(ci.st)}</em></div><b class="fd-ci-t">${esc(ci.when)}〜</b><small>締切 出発${ci.closeM}分前</small>` : ''}
       <div class="fd-btns">${extA(f.checkin, 'チェックイン', 'pri')}${extA(f.manage, '予約管理', 'sec')}</div></div>` : ''}
+    ${(window.FLOWS || []).filter((x) => x.flight === f.code).map(flowCta).join('')}
 
     <div class="fd-h"><span>搭乗者</span><small>${pax.length ? `${pax.length}人` : ''}</small></div>
     <div class="fd-paxs">${pax.map((p) => `<div class="fd-pax-w"><button class="fd-pax" data-act="ap" data-f="${esc(f.id)}" data-p="${esc(p.id)}">
@@ -905,6 +922,150 @@ function lightboxGo(dir) {
   if (j !== i) { tr.scrollTo({ left: j * tr.clientWidth, behavior: 'smooth' }); buzz(); }
 }
 
+/* ================= 当日の流れ（Step 図解） =================
+   手本: Google マップの経路案内のステップ一覧（左に時刻、縦の線に乗り物アイコン、右に「どこで・何を」1行と運賃）
+   ＋ ANA/JAL アプリの搭乗当日の表示（チェックイン → 保安検査 → 搭乗口締切の順に並べ、今の段を強調）。
+   データは guide.js（公開情報のみ）。搭乗口・座席はチェックイン後に誰かが入れた共有データから差し込む。 */
+const SK = { phone: I.phone, train: I.train, desk: I.desk, shield: I.shield, gate: I.gate, plane: I.plane, land: I.land, bus: I.bus, ticket: I.ticket, bed: I.bed, walk: I.walk, car: I.car, card: I.card, bag: I.bag, map: I.map, wifi: I.wifi, yen: I.yen };
+const flowOf = (id) => (window.FLOWS || []).find((x) => x.id === id);
+const flowForDate = (date) => (window.FLOWS || []).find((x) => x.date === date);
+const flightByCode = (code) => S.data.flights.find((x) => x.code === code);
+const srcLinks = (keys) => (keys || []).map((k) => window.SRC[k]).filter(Boolean);
+const nowHM = () => { const t = new Date(); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`; };
+/* 交通費の合計（1人・円）: 「/台」は4人で割る */
+function flowCost(fl) {
+  let y = 0;
+  fl.steps.forEach((st) => { const f = parseFare(st.fare); if (f && f.amt) y += toJpy(f.cur, f.amt) / (f.per === '台' ? 4 : 1); });
+  return Math.round(y / 10) * 10;
+}
+function flowCta(fl) {
+  const first = fl.steps.find((x) => !x.d) || fl.steps[0], last = fl.steps[fl.steps.length - 1];
+  return `<button class="flow-cta" data-act="flow" data-id="${esc(fl.id)}">
+    <span class="fc-ic">${I.steps}</span>
+    <span class="fc-tx"><small>当日の流れ · ${esc(fl.title)}</small><b>${esc(fl.lead)}</b><em class="num">${esc(first.t)} → ${esc(last.t)} · ${fl.steps.length}ステップ</em></span>
+    <span class="go">${I.r}</span></button>`;
+}
+function stepState(fl, st, i, nowIdx) {
+  const today = todayStr();
+  if (st.d) return today > st.d || today >= fl.date ? 'done' : (today === st.d ? 'now' : '');
+  if (today !== fl.date) return today > fl.date ? 'done' : '';
+  return i < nowIdx ? 'done' : (i === nowIdx ? 'now' : '');
+}
+function flowBody(fl) {
+  const f = flightByCode(fl.flight);
+  const today = todayStr(), hmNow = nowHM();
+  // 当日は「いま」の段を出す: 時刻（"14:30頃" も先頭の hh:mm で比べる）が過ぎた次の段
+  let nowIdx = -1;
+  if (today === fl.date) { nowIdx = fl.steps.findIndex((st) => !st.d && String(st.t).slice(0, 5) > hmNow); if (nowIdx < 0) nowIdx = fl.steps.length; }
+  const cost = flowCost(fl);
+  const main = fl.steps.filter((x) => !x.d), first = main[0], last = main[main.length - 1];
+  const steps = fl.steps.map((st, i) => {
+    const sf = st.flight ? flightByCode(st.flight) : null;
+    const fy = fareYen(st.fare);
+    const live = st.live && sf ? seatGateRow(sf, null) + `<button class="st-live" data-act="ap" data-f="${esc(sf.id)}" data-p="${esc(((sf.pax || [])[0] || {}).id || '')}">${I.qr}<span>空港モード · 座席・搭乗口を入れる</span>${I.r}</button>` : '';
+    const link = st.link === 'checkin' && sf && sf.checkin ? extA(sf.checkin, 'チェックインを開く', 'sec') : '';
+    const ci = st.link === 'checkin' && sf ? ciInfo(sf) : null;
+    const more = st.more === 'bridge' ? bridgeBox() : st.more === 'toAirport' ? toAirportBox() : '';
+    return `<li class="st ${stepState(fl, st, i, nowIdx)} ${st.d ? 'pre' : ''}" style="--k:${st.k === 'plane' || st.k === 'gate' ? 'var(--red)' : st.k === 'bus' || st.k === 'train' || st.k === 'walk' || st.k === 'car' ? 'var(--teal)' : 'var(--ink)'}">
+      <div class="st-t"><b class="num">${esc(String(st.t).replace('頃', ''))}</b>${/頃/.test(st.t) ? '<small>頃</small>' : ''}${st.d ? `<small>${md(st.d)} ${wd(st.d)}</small>` : ''}</div>
+      <div class="st-n">${SK[st.k] || I.dot}</div>
+      <div class="st-b">
+        <div class="st-h"><b>${esc(st.at)}</b>${fy ? `<span class="st-fare num">${esc(fy)}</span>` : ''}</div>
+        <p>${esc(st.do)}</p>
+        ${ci ? `<span class="st-ci ${ci.cls}">${esc(ci.st)}</span>` : ''}
+        ${(st.bring || []).length ? `<div class="st-bring">${st.bring.map((b) => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
+        ${st.tip ? `<p class="st-tip">${esc(st.tip)}</p>` : ''}
+        ${live}
+        ${st.place || link ? `<div class="st-act">${st.place && PLACE_BY_K[st.place] ? `<button class="st-map" data-act="flow-map" data-id="${esc(fl.id)}" data-place="${esc(st.place)}" data-name="${esc(st.at)}">${I.map}<span>地図</span></button>` : ''}${link}</div>` : ''}
+      </div>${more ? `<div class="st-more">${more}</div>` : ''}</li>`;
+  }).join('');
+  const srcs = [...new Set(fl.steps.flatMap((st) => st.src || []).concat(fl.id === 'back' ? (window.TO_AIRPORT.opts.flatMap((o) => o.src)) : window.BRIDGE.src))];
+  return `<div class="fl">
+    <div class="fl-sum">
+      <div class="fl-ends"><div><b class="num">${esc(String(first.t).replace('頃', ''))}</b><span>${esc(first.at)}</span></div>${planeSvg()}<div><b class="num">${esc(String(last.t).replace('頃', ''))}${/頃/.test(last.t) ? '<small>頃</small>' : ''}</b><span>${esc(last.at)}</span></div></div>
+      <div class="fl-meta"><span>${md(fl.date)} ${wd(fl.date)}</span><span>${fl.steps.length}ステップ</span>${cost ? `<span>交通費 約${yen(cost)}/人</span>` : ''}${f ? `<button data-act="open" data-kind="flight" data-id="${esc(f.id)}">${esc(f.code)} の予約${I.r}</button>` : ''}</div>
+    </div>
+    <ol class="fl-st">${steps}</ol>
+    <p class="fl-note">「頃」は目安。円は ${fxDate(FX.at)} のレート（1HK$=${FX.HKD.toFixed(2)}円）で換算</p>
+    <details class="fl-src"><summary>出典（公式）</summary><ul>${srcLinks(srcs).map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a></li>`).join('')}</ul></details>
+  </div>`;
+}
+/* 港珠澳大橋バスは予約が要るか（結論→根拠→運賃）。手本: Google 検索の強調スニペット（結論を大きく、根拠を箇条で） */
+function bridgeBox() {
+  const B = window.BRIDGE;
+  return `<div class="verdict"><div class="vd-h">${I.check}<b>${esc(B.verdict)}</b></div>
+    <ul>${B.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
+    <div class="vd-fare">${B.fare.map(([k, v]) => `<span><small>${esc(k)}</small><b class="num">${esc(fareYen(v))}</b><em class="num">${esc(v)}</em></span>`).join('')}</div>
+    ${extA('https://www.hzmbus.com/', '大橋バス公式（前売り）', 'sec')}</div>`;
+}
+/* 尖沙咀 → 香港空港の比較（手本: Google マップの経路候補リスト。推奨に「おすすめ」、各行に所要・運賃・乗る場所） */
+function toAirportBox() {
+  const T = window.TO_AIRPORT;
+  return `<div class="cmp">${T.opts.map((o) => {
+    const fr = parseFare(o.fare), per = fr && fr.per === '台' ? Math.round(toJpy(fr.cur, fr.amt) / 4 / 10) * 10 : 0;
+    return `<div class="cmp-r ${o.id === T.pick ? 'pick' : ''}">
+      <span class="cmp-ic">${SK[o.k] || I.dot}</span>
+      <div class="cmp-b"><div class="cmp-h"><b>${esc(o.name)}</b>${o.id === T.pick ? '<em>おすすめ</em>' : ''}</div>
+        <div class="cmp-m"><span>${esc(o.time)}</span><b class="num">${esc(fareYen(o.fare))}</b>${per ? `<small class="num">4人なら1人 約${yen(per)}</small>` : ''}</div>
+        <p>${esc(o.where)}</p><p class="cmp-n">${esc(o.note)}</p></div>
+      ${PLACE_BY_K[o.place] ? `<button class="st-map" data-act="flow-map" data-id="back" data-place="${esc(o.place)}" data-name="${esc(o.where.split('（')[0])}" aria-label="${esc(o.name)}の乗り場を地図で">${I.map}</button>` : ''}</div>`;
+  }).join('')}<p class="cmp-why">${I.check}<span>おすすめの理由: ${esc(T.why)}</span></p></div>`;
+}
+function openFlow(id) {
+  const fl = flowOf(id); if (!fl) return;
+  buzz();
+  S.ctx = { flow: id };
+  document.body.classList.add('pn-doc');
+  $('#pn-name').textContent = `当日の流れ · ${fl.title}`;
+  $('#pn-sub').textContent = `${md(fl.date)} ${wd(fl.date)} · ${fl.from} → ${fl.to}`;
+  $('#pn-strip').innerHTML = '';
+  $('#pn-body').innerHTML = flowBody(fl);
+  $('#pn-body').scrollTop = 0;
+  document.body.classList.add('panel-open');
+  $('#panel').setAttribute('aria-hidden', 'false');
+  const now = $('#pn-body .st.now');
+  if (now) setTimeout(() => now.scrollIntoView({ block: 'center', behavior: 'smooth' }), 420);
+}
+/* Step の「地図」: 地図パネルに切り替え、下に「当日の流れに戻る」 */
+function flowMap(id, key, name) {
+  const p = PLACE_BY_K[key]; if (!p) return;
+  openPanel({ name, sub: '当日の流れ', place: { ...p, ph: null }, color: '#2B8C83', back: id });
+  $('#pn-body').innerHTML = `<button class="pn-back" data-act="flow" data-id="${esc(id)}">${I.l}<span>当日の流れに戻る</span></button>`;
+}
+
+/* ================= 事前準備（計画タブ） =================
+   手本: Google トラベルの旅行チェックリスト（丸いチェック・項目名・1行の理由）＋ Airbnb の旅程ページのリンクボタン。
+   チェックは各自の端末にだけ保存（人によって済んだものが違うため共有しない）。 */
+const PREP_KEY = 'hkmo-prep-v1';
+const prepDone = () => { try { return JSON.parse(localStorage.getItem(PREP_KEY)) || {}; } catch (e) { return {}; } };
+function prepSection() {
+  const G = window.PREP || [], done = prepDone();
+  const all = G.flatMap((g) => g.items), n = all.filter((x) => done[x.id]).length;
+  const rows = G.map((g) => `<div class="pp-g"><div class="pp-gh">${esc(g.g)}</div>${g.items.map((x) => {
+    const f = x.flight ? flightByCode(x.flight) : null, ci = f ? ciInfo(f) : null;
+    return `<div class="pp-row ${done[x.id] ? 'on' : ''}" data-pp="${esc(x.id)}">
+      <button class="pp-ck" data-act="prep" data-id="${esc(x.id)}" aria-pressed="${!!done[x.id]}" aria-label="${esc(x.t)}を済みにする">${I.check}</button>
+      <div class="pp-b"><b>${esc(x.t)}</b>${ci ? `<span class="st-ci ${ci.cls}">${esc(ci.st)}</span>` : ''}<p>${esc(x.why)}</p>
+        ${x.note ? `<p class="pp-n">${esc(x.note)}</p>` : ''}
+        ${(x.links || []).length || f ? `<div class="pp-links">${f ? `<button data-act="open" data-kind="flight" data-id="${esc(f.id)}">${esc(f.code)} の予約${I.r}</button>` : ''}${(x.links || []).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}${I.ext}</a>`).join('')}</div>` : ''}</div>
+      <span class="pp-ic">${SK[x.k] || I.dot}</span></div>`;
+  }).join('')}</div>`).join('');
+  return `<section class="blk" id="prep"><div class="h2row"><h2>事前準備</h2><small class="pp-cnt num">${n}/${all.length} 済み</small></div>
+    <div class="pp-bar"><i style="width:${all.length ? (n / all.length) * 100 : 0}%"></i></div>
+    <div class="pp">${rows}</div>
+    <div class="pp-flows">${(window.FLOWS || []).map(flowCta).join('')}</div></section>`;
+}
+function togglePrep(id) {
+  const d = prepDone(); d[id] = !d[id]; if (!d[id]) delete d[id];
+  try { localStorage.setItem(PREP_KEY, JSON.stringify(d)); } catch (e) { /* ignore */ }
+  buzz();
+  const row = document.querySelector(`.pp-row[data-pp="${CSS.escape(id)}"]`);
+  if (row) { row.classList.toggle('on', !!d[id]); $('.pp-ck', row).setAttribute('aria-pressed', !!d[id]); }
+  const all = (window.PREP || []).flatMap((g) => g.items), n = all.filter((x) => d[x.id]).length;
+  const c = $('.pp-cnt'); if (c) c.textContent = `${n}/${all.length} 済み`;
+  const b = $('.pp-bar i'); if (b) b.style.width = `${(n / all.length) * 100}%`;
+}
+
 /* ================= 通貨換算 =================
    手本: Google 検索の通貨換算カード（上に「HK$100 =」、その下に特大の円、入力欄2本はどちらを打っても反対側が変わる）
    ＋ XE の換算画面のクイック金額。旅行中にすぐ開けるよう、上のバーの左端（両タブ共通）に置く。 */
@@ -1114,6 +1275,9 @@ document.addEventListener('click', (e) => {
   if (a === 'ap') { e.stopPropagation(); return openAirport(el.dataset.f, el.dataset.p); }
   if (a === 'ap-close') return closeAirport();
   if (a === 'fx') { buzz(); return openFx(); }
+  if (a === 'flow') { e.stopPropagation(); return openFlow(el.dataset.id); }
+  if (a === 'flow-map') { e.stopPropagation(); buzz(); return flowMap(el.dataset.id, el.dataset.place, el.dataset.name); }
+  if (a === 'prep') { e.stopPropagation(); return togglePrep(el.dataset.id); }
   if (a === 'copy') { e.stopPropagation(); return copyText(el.dataset.v); }
   if (a === 'pass-add') { S.passTarget = { f: el.dataset.f, p: el.dataset.p }; const fi = $('#pass-file'); fi.value = ''; fi.click(); return; }
   if (a === 'pass-del') return armPassDelete(el);

@@ -19,7 +19,15 @@ window.PLACES = [
   { k: "airport", names: ["空港", "hkg", "チェクラップコク"], q: "Hong Kong International Airport", lat: 22.31259, lng: 113.91729, area: "" },
   { k: "cotai", names: ["コタイ", "cotai"], q: "Cotai Strip Macau", lat: 22.14500, lng: 113.56400, area: "cotai" },
   { k: "hzmb", names: ["港珠澳", "ブリッジ"], q: "Hong Kong-Zhuhai-Macau Bridge Macau Port", lat: 22.20036, lng: 113.57605, area: "" },
-  { k: "ferry", names: ["フェリー", "ferry", "ターボジェット"], q: "Taipa Ferry Terminal", lat: 22.16300, lng: 113.57412, area: "" }
+  { k: "ferry", names: ["フェリー", "ferry", "ターボジェット"], q: "Taipa Ferry Terminal", lat: 22.16300, lng: 113.57412, area: "" },
+  /* 当日の流れ用（名前の一致では引かない＝キーで直接引く） */
+  { k: "nrt1", names: ["成田空港第1ターミナル"], q: "成田空港 第1ターミナル", lat: 35.76310, lng: 140.38637, area: "" },
+  { k: "hkg1", names: ["香港空港 第1ターミナル"], q: "Hong Kong International Airport Terminal 1", lat: 22.31617, lng: 113.93595, area: "" },
+  { k: "hkg2", names: ["香港空港 第2ターミナル"], q: "Hong Kong International Airport Terminal 2", lat: 22.31564, lng: 113.93779, area: "" },
+  { k: "hzmbhk", names: ["港珠澳大橋 香港口岸"], q: "HZMB Hong Kong Port Passenger Clearance Building", lat: 22.31702, lng: 113.95084, area: "" },
+  { k: "hzmbmo", names: ["港珠澳大橋 マカオ口岸"], q: "Hong Kong-Zhuhai-Macao Bridge Macao Port", lat: 22.20162, lng: 113.57596, area: "" },
+  { k: "a21tst", names: ["A21 金巴利道バス停"], q: "Kimberley Road, Nathan Road bus stop", lat: 22.29996, lng: 114.17189, area: "tst" },
+  { k: "kowloonstn", names: ["九龍駅"], q: "Kowloon Station Hong Kong", lat: 22.30512, lng: 114.16184, area: "" }
 ];
 
 /* にぎわいエリア（点線で囲う）。vibe = 通りの性格を2語で */
