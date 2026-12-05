@@ -53,6 +53,10 @@ const I = {
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>',
   l: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>',
   r: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4h-1"/></svg>',
+  img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>',
 };
 
 /* ================= utils ================= */
@@ -83,6 +87,7 @@ function normalize(d) {
   const fix = (arr) => arr.forEach((x) => { if (!x.id) x.id = uid(); });
   ['hotels', 'spots', 'flights', 'budget', 'days'].forEach((k) => fix(d[k]));
   d.days.forEach((day) => { if (!Array.isArray(day.items)) day.items = []; fix(day.items); });
+  d.flights.forEach((f) => { if (Array.isArray(f.pax)) fix(f.pax); });
   d.days.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   return d;
 }
@@ -167,17 +172,7 @@ function renderPlan() {
       <div class="meta"><h3>${esc(s.name)}</h3><p>${esc([s.area, s.memo].filter(Boolean).join(' · '))}</p></div></article>`;
   }).join('');
 
-  const flights = d.flights.map((f) => {
-    const home = /成田|羽田|関西|東京|NRT|HND|KIX/.test((f.from || '') + (f.fromCode || ''));
-    return `<div class="ticket" style="--c:${home ? 'var(--red)' : 'var(--ink)'}">
-      <div class="tk-top"><span class="code">${esc(f.code)}</span><span>${f.date ? `${md(f.date)} ${wd(f.date)}` : ''}</span></div>
-      <div class="tk-mid"><div class="pt"><b>${esc(f.dep)}</b><span>${esc(f.from)} ${esc(f.fromCode || '')}</span></div>
-        <svg class="pl" viewBox="0 0 64 18"><path d="M2 9h60" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 4"/><g transform="translate(22 0) rotate(90 9 9)">${I.plane.replace('<svg viewBox="0 0 24 24" fill="currentColor">', '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">')}</g></svg>
-        <div class="pt"><b>${esc(f.arr)}</b><span>${esc(f.to)} ${esc(f.toCode || '')}</span></div></div>
-      <div class="tk-bot"><span>${esc(f.who || '')}${f.status ? ` <span class="chip">${esc(f.status)}</span>` : ''}</span><span><b>${yen(f.price)}</b>/人</span></div>
-      ${f.pnr ? `<div class="tk-pnr"><span>予約番号</span><b>${esc(f.pnr).replace(/0/g, '<span class="z">0</span>')}</b></div>` : ''}
-      ${edbar('flight', f.id)}</div>`;
-  }).join('');
+  const flights = d.flights.map((f) => ticketHtml(f)).join('');
 
   const bcol = ['var(--ink)', 'var(--gold)', 'var(--red)', 'var(--teal)', '#8D4E85'];
   const rows = d.budget.map((b, i) => ({ ...b, amount: b.auto ? favTotal(d) : Number(b.amount) || 0, c: bcol[i % bcol.length] }));
@@ -218,6 +213,24 @@ function renderPlan() {
   </div>`;
 }
 
+const isHome = (f) => /成田|羽田|関西|東京|NRT|HND|KIX/.test((f.from || '') + (f.fromCode || ''));
+const pnrHtml = (s) => esc(s).replace(/0/g, '<span class="z">0</span>');   // 0 と O を見分ける
+const planeSvg = () => `<svg class="pl" viewBox="0 0 64 18"><path d="M2 9h60" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 4"/><g transform="translate(22 0) rotate(90 9 9)">${I.plane.replace('<svg viewBox="0 0 24 24" fill="currentColor">', '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">')}</g></svg>`;
+/* 搭乗券カード。タップで詳細（予約情報）。compact = しおりの先頭に出す版（人チップつき） */
+function ticketHtml(f, compact) {
+  const pax = Array.isArray(f.pax) ? f.pax : [];
+  const chips = compact && pax.length ? `<div class="tk-pax">${pax.map((p) => `<button data-act="ap" data-f="${esc(f.id)}" data-p="${esc(p.id)}" aria-label="${esc(p.nick || p.name)}の搭乗情報"><i style="--c:${hashColor(p.nick || p.name)}">${esc(String(p.nick || p.name || '?').charAt(0))}</i>${esc(p.nick || p.name)}${p.pass ? `<span class="q">${I.qr}</span>` : ''}</button>`).join('')}</div>` : '';
+  return `<div class="ticket ${compact ? 'compact' : ''}" style="--c:${isHome(f) ? 'var(--red)' : 'var(--ink)'}" data-act="open" data-kind="flight" data-id="${esc(f.id)}">
+      <div class="tk-top"><span class="code">${esc(f.code)}</span><span>${f.date ? `${md(f.date)} ${wd(f.date)}` : ''}${I.r}</span></div>
+      <div class="tk-mid"><div class="pt"><b>${esc(f.dep)}</b><span>${esc(f.from)} ${esc(f.fromCode || '')}</span></div>
+        ${planeSvg()}
+        <div class="pt"><b>${esc(f.arr)}</b><span>${esc(f.to)} ${esc(f.toCode || '')}</span></div></div>
+      ${compact ? '' : `<div class="tk-bot"><span>${esc(f.who || '')}${f.status ? ` <span class="chip">${esc(f.status)}</span>` : ''}</span><span><b>${yen(f.price)}</b>/人</span></div>`}
+      ${f.pnr ? `<div class="tk-pnr"><span>予約番号</span><b>${pnrHtml(f.pnr)}</b></div>` : ''}
+      ${chips}
+      ${compact ? '' : edbar('flight', f.id)}</div>`;
+}
+
 function hotelCard(h) {
   const p = placeOf(h);
   return `<article class="card" data-act="open" data-kind="hotel" data-id="${esc(h.id)}">
@@ -255,6 +268,7 @@ function renderShiori() {
   let di = d.days.findIndex((x) => x.id === S.day);
   if (di < 0) { di = Math.max(0, d.days.findIndex((x) => x.date === today)); S.day = d.days[di].id; }
   const day = d.days[di], c = DAYC[di % DAYC.length];
+  const dayFlights = d.flights.filter((f) => f.date === day.date).sort((a, b) => String(a.dep).localeCompare(String(b.dep)));
 
   const chips = d.days.map((x, i) => `<button class="dchip ${x.date === today ? 'today' : ''}" role="tab" style="--c:${DAYC[i % DAYC.length]}" data-act="day" data-id="${esc(x.id)}" aria-selected="${x.id === day.id}">
     <small>DAY${i + 1}</small><b>${parseD(x.date).getDate()}</b><span>${wd(x.date)}</span></button>`).join('');
@@ -279,6 +293,7 @@ function renderShiori() {
     <nav class="daybar" role="tablist">${chips}</nav>
     <div class="dayhead"><div><h2>${esc(day.title || day.city || '')}</h2><p>${md(day.date)} ${wd(day.date)}${day.city ? ` · ${esc(day.city)}` : ''}</p></div>${edbar('day', day.id)}</div>
     <p class="edhint">編集モード · 保存すると全員に反映</p>
+    ${dayFlights.length ? `<div class="day-flights">${dayFlights.map((f) => ticketHtml(f, true)).join('')}</div>` : ''}
     <div class="schem">${schematic(day, c)}<button class="open-map" data-act="day-map">${I.map}<span>地図で見る</span>${I.r}</button></div>
     <ol class="tl">${items}</ol>
     ${addbtn('item', '予定を追加', `data-day="${esc(day.id)}"`)}
@@ -416,6 +431,10 @@ function render(dir) {
   document.querySelectorAll('#seg button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
   $('#fab-walica').href = S.data.walica; $('#pn-walica').href = S.data.walica;
   bindCarousels();
+  // 開いている詳細・空港モードも最新のデータで描き直す
+  if (S.ctx && S.ctx.flight) { const f = S.data.flights.find((x) => x.id === S.ctx.flight); if (f) { const st = $('#pn-body').scrollTop; $('#pn-body').innerHTML = flightBody(f); $('#pn-body').scrollTop = st; } else closePanel(); }
+  if (S.ctx && S.ctx.hotel) { const h = S.data.hotels.find((x) => x.id === S.ctx.hotel); if (h) $('#pn-body').innerHTML = hotelBook(h); }
+  if (S.ap && !$('#ap').hidden) { const f = S.data.flights.find((x) => x.id === S.ap.f); if (f && (f.pax || []).length) openAirport(S.ap.f, S.ap.p); else closeAirport(); }
   const sel = document.querySelector('.dchip[aria-selected="true"]');
   if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
@@ -469,6 +488,7 @@ function ensureMap() {
 /* ctx: { name, sub, place, day? } */
 function openPanel(ctx) {
   S.ctx = ctx;
+  document.body.classList.remove('pn-doc'); $('#pn-body').innerHTML = '';
   const p = ctx.place;
   $('#pn-name').textContent = ctx.name;
   $('#pn-sub').textContent = ctx.sub || '';
@@ -509,6 +529,7 @@ function closePanel() {
   document.body.classList.remove('panel-open');
   $('#panel').setAttribute('aria-hidden', 'true');
   S.ctx = null;
+  setTimeout(() => { if (!S.ctx) { document.body.classList.remove('pn-doc'); $('#pn-body').innerHTML = ''; } }, 450);
 }
 
 function findItem(id) {
@@ -523,14 +544,256 @@ function openItem(id) {
 function openThing(kind, id) {
   buzz();
   if (kind === 'item') return openItem(id);
+  if (kind === 'flight') return openFlight(id);
   if (kind === 'hotel') {
     const h = S.data.hotels.find((x) => x.id === id); if (!h) return;
-    return openPanel({ name: h.name, sub: `${yen(h.price)}/人 · ${h.nights}泊${h.area ? ' · ' + h.area : ''}`, place: placeOf(h), color: cityColor(h.city) });
+    openPanel({ name: h.name, sub: `${yen(h.price)}/人 · ${h.nights}泊${h.area ? ' · ' + h.area : ''}`, place: placeOf(h), color: cityColor(h.city), hotel: h.id });
+    $('#pn-body').innerHTML = hotelBook(h);
+    return;
   }
   if (kind === 'spot') {
     const s = S.data.spots.find((x) => x.id === id); if (!s) return;
     return openPanel({ name: s.name, sub: [s.area, s.memo].filter(Boolean).join(' · '), place: placeOf(s), color: '#D8432B' });
   }
+}
+
+/* ================= flight detail（予約情報） =================
+   手本: Apple Wallet の搭乗券。表（便・時刻・予約番号）＋裏（ラベルと値の項目リスト）。
+   予約番号・eチケット番号・氏名・搭乗券はすべて共有ストアにだけある（seed.js には入れない）。 */
+const TZO = { JST: 9, HKT: 8 };
+const tzOf = (f) => (/HKG|MFM/.test(f.fromCode || '') || /香港|マカオ/.test(f.from || '') ? 'HKT' : 'JST');
+const TZN = { JST: '日本時間', HKT: '香港時間' };
+function depAt(f) {
+  if (!f.date || !/^\d{1,2}:\d{2}$/.test(String(f.dep || ''))) return NaN;
+  const [h, m] = f.dep.split(':').map(Number), [y, mo, d] = f.date.split('-').map(Number);
+  return Date.UTC(y, mo - 1, d, h - TZO[tzOf(f)], m);
+}
+const inTz = (ms, tz) => new Date(ms + TZO[tz] * 36e5);   // getUTC* でその土地の時刻
+const hm = (dt) => `${String(dt.getUTCHours()).padStart(2, '0')}:${String(dt.getUTCMinutes()).padStart(2, '0')}`;
+const mdw = (dt) => `${dt.getUTCMonth() + 1}/${dt.getUTCDate()} ${WD[dt.getUTCDay()]}`;
+/* オンラインチェックイン: 出発の ciOpenH 時間前〜 ciCloseM 分前 */
+function ciInfo(f) {
+  const dep = depAt(f), oh = Number(f.ciOpenH), cm = Number(f.ciCloseM);
+  if (!oh || isNaN(dep)) return null;
+  const tz = tzOf(f), start = dep - oh * 36e5, end = dep - (cm || 60) * 6e4, now = Date.now();
+  const at = inTz(start, tz);
+  let when = `${mdw(at)} ${hm(at)}`;
+  if (tz !== 'JST') when += ` ${TZN[tz]}（日本 ${hm(inTz(start, 'JST'))}）`;
+  else when += ' 日本時間';
+  let st, cls;
+  if (now < start) {
+    const h = (start - now) / 36e5;
+    st = h < 48 ? `あと${Math.ceil(h)}時間` : `あと${Math.ceil(h / 24)}日`; cls = 'wait';
+  } else if (now < end) { st = '受付中'; cls = 'open'; } else { st = '締切'; cls = 'shut'; }
+  return { when, st, cls, closeM: cm || 60 };
+}
+const tktHtml = (s) => { s = String(s || ''); return /^\d{13}$/.test(s) ? `${s.slice(0, 3)}<i></i>${s.slice(3)}` : esc(s); };
+const copyBtn = (v, label = 'コピー') => `<button class="fd-copy" data-act="copy" data-v="${esc(v)}" aria-label="${esc(label)}">${I.copy}<span>コピー</span></button>`;
+const NEED = '<span class="fd-need">要追加</span>';
+const extA = (href, label, cls = '') => href ? `<a class="fd-btn ${cls}" href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}${I.ext}</a>` : '';
+
+function flightBody(f) {
+  const pax = Array.isArray(f.pax) ? f.pax : [];
+  const ci = ciInfo(f);
+  const row = (label, val, extra = '') => (val || val === 0) ? `<div class="fd-row"><span>${label}</span><b>${val}</b>${extra}</div>` : '';
+  const perPax = Number(f.price) || 0, paid = Number(f.paid) || 0;
+  const feesSum = (f.fees || []).reduce((s, x) => s + (Number(x.v) || 0), 0);
+  const ed = (kind) => `<button class="ed fd-ed" data-act="edit" data-kind="${kind}" data-id="${esc(f.id)}" aria-label="編集">${I.pen}</button>`;
+  return `<div class="fd" style="--c:${isHome(f) ? 'var(--red)' : 'var(--ink)'}">
+    <div class="fd-route">
+      <div class="pt"><b>${esc(f.dep)}</b><span>${esc(f.fromCode || f.from)}${f.termFrom ? ` <em>${esc(f.termFrom)}</em>` : ''}</span></div>
+      <div class="mid">${planeSvg()}${f.dur ? `<small>${esc(f.dur)}</small>` : ''}</div>
+      <div class="pt"><b>${esc(f.arr)}</b><span>${esc(f.toCode || f.to)}${f.termTo ? ` <em>${esc(f.termTo)}</em>` : ''}</span></div>
+    </div>
+
+    <div class="fd-pnr"><span>予約番号</span>${f.pnr ? `<b>${pnrHtml(f.pnr)}</b>${copyBtn(f.pnr, '予約番号をコピー')}` : NEED}${ed('fbook')}</div>
+
+    ${ci || f.checkin || f.manage ? `<div class="fd-ci ${ci ? ci.cls : ''}">
+      ${ci ? `<div class="fd-ci-h"><span>オンラインチェックイン</span><em>${esc(ci.st)}</em></div><b class="fd-ci-t">${esc(ci.when)}〜</b><small>締切 出発${ci.closeM}分前</small>` : ''}
+      <div class="fd-btns">${extA(f.checkin, 'チェックイン', 'pri')}${extA(f.manage, '予約管理', 'sec')}</div></div>` : ''}
+
+    <div class="fd-h"><span>搭乗者</span><small>${pax.length ? `${pax.length}人` : ''}</small></div>
+    <div class="fd-paxs">${pax.map((p) => `<div class="fd-pax-w"><button class="fd-pax" data-act="ap" data-f="${esc(f.id)}" data-p="${esc(p.id)}">
+        <i style="--c:${hashColor(p.nick || p.name)}">${esc(String(p.nick || p.name || '?').charAt(0))}</i>
+        <span class="nm"><b>${esc(p.nick || p.name || '')}</b><small>${esc(p.nick ? p.name || '' : '')}</small></span>
+        <span class="tk">${p.tkt ? `<small>eチケット</small><b>${tktHtml(p.tkt)}</b>` : NEED}</span>
+        ${p.pass ? `<span class="q" aria-label="搭乗券あり">${I.qr}</span>` : ''}<span class="go">${I.r}</span></button>
+        ${edbar('pax', p.id, `data-day="${esc(f.id)}"`)}</div>`).join('')}</div>
+    ${addbtn('pax', '搭乗者を追加', `data-day="${esc(f.id)}"`)}
+
+    <div class="fd-h"><span>予約</span>${ed('fbook')}</div>
+    <div class="fd-grid">
+      ${row('注文番号', f.order ? esc(f.order) : '', f.order ? copyBtn(f.order, '注文番号をコピー') : '')}
+      ${row('運賃', esc(f.fare || ''))}
+      ${row('クラス', esc([f.cabin, f.equip].filter(Boolean).join(' · ')))}
+      ${row('受託手荷物', esc(f.bag || ''))}
+      ${row('座席', esc(f.seat || ''))}
+      ${row('機内食', esc(f.meal || ''))}
+      ${row('有効期限', esc(f.valid || ''))}
+      ${row('支払額', paid ? `${yen(paid)}<small> · ${yen(perPax)}/人</small>` : (perPax ? `${yen(perPax)}<small>/人</small>` : ''))}
+      ${row('購入', esc(f.payer || f.who || ''))}
+    </div>
+
+    ${(f.fees || []).length ? `<details class="fd-fees"><summary><span>料金内訳</span><b>${yen(feesSum)}</b><small>/人</small></summary>
+      ${(f.fees || []).map((x) => `<div class="fd-row"><span>${esc(x.k)}</span><b>${yen(x.v)}</b></div>`).join('')}</details>` : ''}
+
+    ${(f.notes || []).length || document.body.classList.contains('editing') ? `<div class="fd-h"><span>注意</span>${ed('fextra')}</div>
+    <ul class="fd-notes">${(f.notes || []).map((n) => `<li>${I.alert}<span>${esc(n)}</span></li>`).join('')}</ul>` : ''}
+
+    ${(f.links || []).length ? `<div class="fd-h"><span>公式</span>${ed('fextra')}</div>
+    <div class="fd-links">${f.links.map((l) => `<a href="${esc(l.u)}" target="_blank" rel="noopener"><span>${esc(l.t)}</span>${I.ext}</a>`).join('')}</div>` : ''}
+  </div>`;
+}
+
+function openFlight(id) {
+  const f = S.data.flights.find((x) => x.id === id); if (!f) return;
+  S.ctx = { flight: id };
+  document.body.classList.add('pn-doc');
+  $('#pn-name').textContent = `${f.code || ''}`;
+  $('#pn-sub').textContent = [f.date ? `${md(f.date)} ${wd(f.date)}` : '', `${f.from || ''} → ${f.to || ''}`].filter(Boolean).join(' · ');
+  $('#pn-strip').innerHTML = '';
+  $('#pn-body').innerHTML = flightBody(f);
+  $('#pn-body').scrollTop = 0;
+  document.body.classList.add('panel-open');
+  $('#panel').setAttribute('aria-hidden', 'false');
+}
+
+/* ================= 空港モード（全画面） =================
+   手本: Apple Wallet の搭乗券を開いたときの全画面表示。白地・特大の番号・QR。
+   画面の明るさは Web からは上げられないので、白背景＋画面を消さない（Wake Lock）で代える。 */
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (e) { /* 対応していない端末は何もしない */ }
+}
+function openAirport(fid, pid) {
+  const f = S.data.flights.find((x) => x.id === fid); if (!f) return;
+  const pax = f.pax || [], p = pax.find((x) => x.id === pid) || pax[0]; if (!p) return;
+  S.ap = { f: fid, p: p.id };
+  const ci = ciInfo(f), ap = $('#ap');
+  ap.innerHTML = `<div class="ap-in">
+    <div class="ap-top"><div class="ap-fl"><b>${esc(f.code)}</b><span>${f.date ? `${md(f.date)} ${wd(f.date)} · ` : ''}${esc(f.fromCode || f.from)} ${esc(f.dep)} → ${esc(f.toCode || f.to)} ${esc(f.arr)}</span></div>
+      <button class="iconbtn" data-act="ap-close" aria-label="閉じる">${I.x}</button></div>
+    ${pax.length > 1 ? `<div class="ap-who" role="tablist">${pax.map((x) => `<button role="tab" data-act="ap" data-f="${esc(f.id)}" data-p="${esc(x.id)}" aria-selected="${x.id === p.id}">${esc(x.nick || x.name)}</button>`).join('')}</div>` : ''}
+    <div class="ap-name"><b>${esc(p.name || p.nick || '')}</b>${p.seat ? `<span>座席 ${esc(p.seat)}</span>` : ''}</div>
+    <div class="ap-pass">${p.pass ? `<div class="ap-img" data-bin="${esc(p.pass.bin)}"><span class="spin"></span></div>` : ''}</div>
+    <div class="ap-f"><span>eチケット番号</span>${p.tkt ? `<b class="xl">${tktHtml(p.tkt)}</b>${copyBtn(p.tkt, 'eチケット番号をコピー')}` : NEED}</div>
+    <div class="ap-f"><span>予約番号</span>${f.pnr ? `<b class="xl">${pnrHtml(f.pnr)}</b>${copyBtn(f.pnr, '予約番号をコピー')}` : NEED}</div>
+    ${p.pass ? '' : `<div class="ap-btns">${extA(f.manage, '予約管理を開く', 'pri big')}${extA(f.checkin, ci ? `チェックイン · ${ci.st}` : 'チェックイン', 'sec big')}</div>`}
+    <div class="ap-passctl">${p.pass
+      ? `<button class="ap-sm" data-act="pass-add" data-f="${esc(f.id)}" data-p="${esc(p.id)}">${I.img}差し替え</button><button class="ap-sm del" data-act="pass-del" data-f="${esc(f.id)}" data-p="${esc(p.id)}">${I.trash}</button>`
+      : `<button class="ap-add" data-act="pass-add" data-f="${esc(f.id)}" data-p="${esc(p.id)}">${I.qr}<span>搭乗券を追加</span></button>`}</div>
+  </div>`;
+  const wasHidden = ap.hidden;
+  ap.hidden = false; document.documentElement.classList.add('ap-on');
+  if (wasHidden) { buzz(); keepAwake(true); }
+  if (p.pass) showPass(p.pass);
+}
+const closeAirport = () => { const ap = $('#ap'); ap.hidden = true; ap.innerHTML = ''; S.ap = null; document.documentElement.classList.remove('ap-on'); keepAwake(false); };
+
+/* ================= 搭乗券画像 =================
+   本体ストアを重くしないよう、画像は1枚ごとに別の npoint bin に置く（本体には bin の場所と鍵だけ）。
+   画像はランダムな鍵で AES-GCM 暗号化してから置くので、bin の場所だけでは中身は見えない。
+   端末にも保存しておき、空港で電波が弱くても出せるようにする。 */
+const PASS_PFX = 'hkmo-pass:';
+function b64big(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+async function shrinkImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const sc = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    let q = 0.86, blob;
+    do { blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q)); q -= 0.1; } while (blob && blob.size > 450e3 && q > 0.5);
+    if (!blob) throw new Error('encode');
+    return blob;
+  } finally { URL.revokeObjectURL(url); }
+}
+const toDataUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+async function uploadPass(blob) {
+  const key = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const k = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, new Uint8Array(await blob.arrayBuffer())));
+  const r1 = await fetch('https://www.npoint.io/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: { v: 1 } }) });
+  if (!r1.ok) throw new Error('create ' + r1.status);
+  const bin = (await r1.json()).token;
+  if (!bin) throw new Error('no token');
+  const r2 = await fetch(`https://api.npoint.io/${bin}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: 1, type: 'image/jpeg', iv: b64(iv), ct: b64big(ct) }) });
+  if (!r2.ok) throw new Error('upload ' + r2.status);
+  return { bin, key: b64(key), at: Date.now(), kb: Math.round(blob.size / 1024) };
+}
+async function fetchPass(pass) {
+  const cachedUrl = (() => { try { return localStorage.getItem(PASS_PFX + pass.bin); } catch (e) { return null; } })();
+  if (cachedUrl) return cachedUrl;
+  const r = await fetch(`https://api.npoint.io/${pass.bin}`, { cache: 'no-store' });
+  if (!r.ok) throw new Error('pass ' + r.status);
+  const j = await r.json();
+  const k = await crypto.subtle.importKey('raw', unb64(pass.key), 'AES-GCM', false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(j.iv) }, k, unb64(j.ct));
+  const url = await toDataUrl(new Blob([plain], { type: j.type || 'image/jpeg' }));
+  try { localStorage.setItem(PASS_PFX + pass.bin, url); } catch (e) { /* 容量不足なら毎回取りに行く */ }
+  return url;
+}
+async function showPass(pass) {
+  const box = $(`#ap .ap-img[data-bin="${CSS.escape(pass.bin)}"]`); if (!box) return;
+  try {
+    const url = await fetchPass(pass);
+    if (box.isConnected) box.innerHTML = `<img src="${url}" alt="搭乗券">`;
+  } catch (e) { if (box.isConnected) box.innerHTML = '<span class="ap-miss">読み込めません</span>'; }
+}
+/* 空港で圏外でも出せるよう、登録済みの搭乗券は先に端末へ取っておく */
+async function prefetchPasses() {
+  for (const f of S.data.flights) for (const p of f.pax || []) if (p.pass) { try { await fetchPass(p.pass); } catch (e) { /* 次回 */ } }
+}
+const dropBin = (bin) => { if (!bin) return; try { localStorage.removeItem(PASS_PFX + bin); } catch (e) { /* ignore */ } fetch(`https://api.npoint.io/${bin}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {}); };
+
+async function onPassFile(file) {
+  const t = S.passTarget; S.passTarget = null;
+  if (!file || !t) return;
+  toast('搭乗券を保存中…');
+  try {
+    const blob = await shrinkImage(file);
+    const pass = await uploadPass(blob);
+    try { localStorage.setItem(PASS_PFX + pass.bin, await toDataUrl(blob)); } catch (e) { /* ignore */ }
+    let old = null;
+    const ok = await commit((d) => {
+      const f = d.flights.find((x) => x.id === t.f), p = f && (f.pax || []).find((x) => x.id === t.p);
+      if (!p) throw new Error('missing');
+      old = p.pass && p.pass.bin; p.pass = pass;
+    }, '搭乗券を保存しました');
+    if (!ok) { dropBin(pass.bin); return; }
+    if (old && old !== pass.bin) dropBin(old);
+    if (S.ap) openAirport(t.f, t.p);
+  } catch (e) { console.error(e); toast('保存できませんでした', true); }
+}
+function armPassDelete(btn) {
+  if (!btn.classList.contains('armed')) {
+    btn.classList.add('armed'); btn.textContent = '削除する'; buzz();
+    setTimeout(() => { if (btn.isConnected) { btn.classList.remove('armed'); btn.innerHTML = I.trash; } }, 3000);
+    return;
+  }
+  const { f: fid, p: pid } = btn.dataset; let old = null;
+  commit((d) => { const f = d.flights.find((x) => x.id === fid), p = f && (f.pax || []).find((x) => x.id === pid); if (p) { old = p.pass && p.pass.bin; delete p.pass; } }, '搭乗券を削除しました')
+    .then((ok) => { if (ok) { dropBin(old); if (S.ap) openAirport(fid, pid); } });
+}
+
+async function copyText(v) {
+  try { await navigator.clipboard.writeText(v); } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = v; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e2) { /* ignore */ } ta.remove();
+  }
+  toast('コピーしました'); buzz();
+}
+
+/* ホテル: 予約が決まったら予約番号などを地図パネルの下に出す */
+function hotelBook(h) {
+  if (!h.conf && !h.manage && !h.site) return '';
+  return `<div class="hb">${h.conf ? `<div class="fd-pnr sm"><span>${esc(h.site || '予約番号')}</span><b>${pnrHtml(h.conf)}</b>${copyBtn(h.conf, '予約番号をコピー')}</div>` : ''}
+    ${h.manage ? `<div class="fd-btns">${extA(h.manage, '予約管理', 'sec')}</div>` : ''}</div>`;
 }
 
 /* sheet: 下にスワイプで閉じる */
@@ -570,16 +833,33 @@ function lightboxGo(dir) {
 
 /* ================= edit ================= */
 const SCHEMA = {
-  hotel: { t: 'ホテル', f: [['name', '名前', 'text', true], ['city', '都市', 'opts', false, ['マカオ', '香港']], ['area', 'エリア'], [['nights', '泊数', 'num'], ['price', '1人あたり ¥', 'num']], ['fav', '本命', 'bool'], ['memo', 'ひとこと']] },
+  hotel: { t: 'ホテル', f: [['name', '名前', 'text', true], ['city', '都市', 'opts', false, ['マカオ', '香港']], ['area', 'エリア'], [['nights', '泊数', 'num'], ['price', '1人あたり ¥', 'num']], ['fav', '本命', 'bool'], ['memo', 'ひとこと'],
+    [['site', '予約先（例: Agoda）', 'text'], ['conf', '予約番号', 'text']], ['manage', '予約管理のURL']] },
+  fbook: { t: '予約', f: [[['pnr', '予約番号', 'text'], ['order', '注文番号', 'text']], [['fare', '運賃', 'text'], ['cabin', 'クラス', 'text']], [['equip', '機材', 'text'], ['dur', '所要', 'text']],
+    [['termFrom', '出発ターミナル', 'text'], ['termTo', '到着ターミナル', 'text']], [['bag', '受託手荷物', 'text'], ['seat', '座席', 'text']], [['meal', '機内食', 'text'], ['valid', '有効期限', 'text']],
+    [['paid', '支払額 合計 ¥', 'num'], ['payer', '購入', 'text']], [['ciOpenH', 'チェックイン開始（出発の何時間前）', 'num'], ['ciCloseM', '締切（何分前）', 'num']],
+    ['checkin', 'オンラインチェックインのURL'], ['manage', '予約管理のURL']] },
+  fextra: { t: '注意・料金・公式', f: [['notes', '注意（1行に1つ）', 'lines'], ['fees', '料金内訳 1人分（例: 運賃 10630）', 'lines'], ['links', '公式リンク（例: 運賃規則 https://…）', 'lines']] },
+  pax: { t: '搭乗者', f: [[['nick', '呼び名', 'text', true], ['name', '氏名（ローマ字）', 'text']], ['tkt', 'eチケット番号', 'text'], ['seat', '座席（決まったら）', 'text']] },
   spot: { t: 'スポット', f: [['name', '名前', 'text', true], ['area', 'エリア'], ['memo', 'ひとこと']] },
   item: { t: '予定', f: [[['time', '時刻', 'text'], ['name', '場所', 'text', true]], ['text', 'ひとこと'], ['move', 'ここまでの移動（例: バス 約1時間）']] },
   flight: { t: 'フライト', f: [[['code', '便名', 'text', true], ['date', '日付', 'date']], [['from', '出発', 'text'], ['dep', '時刻', 'text']], [['to', '到着', 'text'], ['arr', '時刻', 'text']], [['price', '¥/人', 'num'], ['who', '誰が', 'text']], [['status', '状態（例: 予約済み）', 'text'], ['pnr', '予約番号', 'text']]] },
   budget: { t: '予算', f: [['key', '項目', 'text', true], ['amount', '金額 ¥/人', 'num'], ['approx', '概算（約）', 'bool']] },
   day: { t: 'この日', f: [['title', 'タイトル', 'text', true], ['city', '泊まる都市', 'opts', false, ['マカオ', '香港']]] },
 };
-const listOf = (d, kind, dayId) => ({ hotel: d.hotels, spot: d.spots, flight: d.flights, budget: d.budget, day: d.days })[kind] || ((d.days.find((x) => x.id === dayId) || {}).items);
+function listOf(d, kind, parent) {
+  if (kind === 'pax') { const f = d.flights.find((x) => x.id === parent); if (!f) return null; if (!Array.isArray(f.pax)) f.pax = []; return f.pax; }
+  return ({ hotel: d.hotels, spot: d.spots, flight: d.flights, fbook: d.flights, fextra: d.flights, budget: d.budget, day: d.days })[kind] || ((d.days.find((x) => x.id === parent) || {}).items);
+}
+/* 複数行の欄 ⇔ データ（注意: 文字列の配列／料金: {k,v}／リンク: {t,u}） */
+const LINES = {
+  notes: { to: (a) => (a || []).join('\n'), from: (s) => s.split('\n').map((x) => x.trim()).filter(Boolean) },
+  fees: { to: (a) => (a || []).map((x) => `${x.k} ${x.v}`).join('\n'), from: (s) => s.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)[\s:：]*[¥￥]?\s*([\d,]+)\s*円?$/); return m ? { k: m[1].trim(), v: Number(m[2].replace(/,/g, '')) } : { k: x, v: 0 }; }) },
+  links: { to: (a) => (a || []).map((x) => `${x.t} ${x.u}`).join('\n'), from: (s) => s.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => { const m = x.match(/^(.*?)\s*(https?:\/\/\S+)$/); return m ? { t: m[1].trim() || 'リンク', u: m[2] } : null; }).filter(Boolean) },
+};
 
 function fieldHtml([k, label, type = 'text', req, opts], v) {
+  if (type === 'lines') return `<label class="fld"><span>${label}</span><textarea name="${k}" rows="4" autocomplete="off">${esc(LINES[k].to(v))}</textarea></label>`;
   if (type === 'opts') return `<div class="fld"><span>${label}</span><div class="opts" data-k="${k}">${opts.map((o) => `<button type="button" data-act="opt" data-v="${esc(o)}" aria-pressed="${o === v}">${esc(o)}</button>`).join('')}</div></div>`;
   if (type === 'bool') return `<div class="fld"><div class="opts" data-k="${k}" data-bool="1"><button type="button" data-act="opt" data-v="1" aria-pressed="${!!v}">${I.star.replace('<svg', '<svg width="14" height="14" style="vertical-align:-2px;margin-right:4px"')}${label}</button></div></div>`;
   const it = type === 'num' ? 'inputmode="numeric"' : '';
@@ -602,6 +882,7 @@ function openForm(kind, id, dayId) {
     e.preventDefault();
     const vals = {};
     form.querySelectorAll('input').forEach((inp) => { vals[inp.name] = inp.value.trim(); });
+    form.querySelectorAll('textarea').forEach((ta) => { vals[ta.name] = LINES[ta.name].from(ta.value); });
     form.querySelectorAll('.opts').forEach((o) => {
       const on = o.querySelector('[aria-pressed="true"]');
       vals[o.dataset.k] = o.dataset.bool ? !!on : (on ? on.dataset.v : '');
@@ -609,7 +890,9 @@ function openForm(kind, id, dayId) {
     const err = $('.sh-err', form);
     const flatReq = sc.f.flatMap((f) => (Array.isArray(f[0]) ? f : [f])).filter((f) => f[3]).map((f) => f[0]);
     if (flatReq.some((k) => !vals[k])) { err.hidden = false; err.textContent = '名前を入れてください'; return; }
-    ['nights', 'price', 'amount'].forEach((k) => { if (k in vals) vals[k] = Number(String(vals[k]).replace(/[^\d.]/g, '')) || 0; });
+    ['nights', 'price', 'amount', 'paid', 'ciOpenH', 'ciCloseM'].forEach((k) => { if (k in vals) vals[k] = Number(String(vals[k]).replace(/[^\d.]/g, '')) || 0; });
+    if ('pnr' in vals) vals.pnr = vals.pnr.toUpperCase();
+    if ('tkt' in vals) vals.tkt = vals.tkt.replace(/[\s-]/g, '');
     const ok = $('.ok', form); ok.disabled = true; ok.textContent = '保存中…'; err.hidden = true;
     // 場所ライブラリにない新しい場所は、座標を一度だけ調べて保存しておく
     if ((kind === 'item' || kind === 'spot' || kind === 'hotel') && vals.name && !libPlace(vals.name) && (!id || cur.name !== vals.name || !cur.lat)) {
@@ -701,7 +984,12 @@ document.addEventListener('click', (e) => {
   if (a === 'lb') return openLightbox(photosOf(S.ctx && S.ctx.place), Number(el.dataset.i));
   if (a === 'lb-close') return closeLightbox();
   if (a === 'lb-go') return lightboxGo(Number(el.dataset.dir));
-  if (a === 'toggle-edit') { const on = document.body.classList.toggle('editing'); buzz(); renderFab(); toast(on ? '編集モード' : '編集を終了'); return; }
+  if (a === 'ap') { e.stopPropagation(); return openAirport(el.dataset.f, el.dataset.p); }
+  if (a === 'ap-close') return closeAirport();
+  if (a === 'copy') { e.stopPropagation(); return copyText(el.dataset.v); }
+  if (a === 'pass-add') { S.passTarget = { f: el.dataset.f, p: el.dataset.p }; const fi = $('#pass-file'); fi.value = ''; fi.click(); return; }
+  if (a === 'pass-del') return armPassDelete(el);
+  if (a === 'toggle-edit') { const on = document.body.classList.toggle('editing'); buzz(); renderFab(); if (S.ctx && S.ctx.flight) render(); toast(on ? '編集モード' : '編集を終了'); return; }
   if (a === 'edit') return openForm(el.dataset.kind, el.dataset.id, el.dataset.day);
   if (a === 'add') return openForm(el.dataset.kind, null, el.dataset.day);
   if (a === 'del') return armDelete(el);
@@ -717,6 +1005,8 @@ document.addEventListener('keydown', (e) => {
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !$('#lb').hidden) { e.preventDefault(); return lightboxGo(e.key === 'ArrowLeft' ? -1 : 1); }
   if (e.key !== 'Escape') return;
   if (!$('#lb').hidden) return closeLightbox();
+  if (!$('#sheet').hidden) return closeSheet();
+  if (!$('#ap').hidden) return closeAirport();
   if (!$('#sheet').hidden) return closeSheet();
   if (S.ctx) closePanel();
 });
@@ -818,6 +1108,12 @@ async function boot() {
   if (h === 'shiori' || h === 'plan') { S.tab = h; if (hd) S.day = hd; } else if (t >= S.data.trip.start && t <= S.data.trip.end) S.tab = 'shiori';
   render();
   await refresh();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
+  prefetchPasses();
+  $('#pass-file').addEventListener('change', (e) => onPassFile(e.target.files && e.target.files[0]));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    refresh(true);
+    if (S.ap) keepAwake(true);   // 画面ロックから戻ったら掛け直す
+  });
 }
 boot();
