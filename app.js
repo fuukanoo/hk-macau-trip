@@ -1,0 +1,747 @@
+/* 香港・マカオ 4人旅 — 計画 / しおり
+   データは共有ストア（npoint.io）に1つのJSONで置き、誰でもログインなしで読み書きする。 */
+'use strict';
+
+/* ================= CONFIG（ストアはここ1箇所で差し替え） ================= */
+const CONFIG = {
+  store: 'npoint',                       // 'npoint' | 'jsonblob'
+  npoint: { id: '993cacd68701ff56594a' },
+  jsonblob: { id: '' },
+  cacheKey: 'hkmo-trip-v1',
+};
+
+const STORES = {
+  npoint: {
+    url: () => `https://api.npoint.io/${CONFIG.npoint.id}`,
+    async load() { const r = await fetch(this.url(), { cache: 'no-store' }); if (!r.ok) throw new Error('load ' + r.status); return r.json(); },
+    async save(d) { const r = await fetch(this.url(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }); if (!r.ok) throw new Error('save ' + r.status); },
+  },
+  jsonblob: {
+    url: () => `https://jsonblob.com/api/jsonBlob/${CONFIG.jsonblob.id}`,
+    async load() { const r = await fetch(this.url(), { cache: 'no-store', headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error('load ' + r.status); return r.json(); },
+    async save(d) { const r = await fetch(this.url(), { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(d) }); if (!r.ok) throw new Error('save ' + r.status); },
+  },
+};
+const store = STORES[CONFIG.store];
+
+/* ================= icons ================= */
+const I = {
+  plane: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-6z"/></svg>',
+  bus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 21v-3M16 21v-3"/><circle cx="8.5" cy="14.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="14.5" r=".6" fill="currentColor"/></svg>',
+  ferry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c1.5 1.3 3 1.3 4.5 0s3-1.3 4.5 0 3 1.3 4.5 0 3-1.3 4.5 0"/><path d="M4.5 15 3 11h18l-2 4M7 11V7h9l2 4M10 7V4"/></svg>',
+  walk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="1.8"/><path d="m9 21 2.5-6 2.5 2.5V21M8 11l3-4 3 1 2 4M11.5 15 11 9"/></svg>',
+  train: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 10h12M9 21l1.5-4M15 21l-1.5-4"/></svg>',
+  tram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4 20 2"/><rect x="5" y="8" width="14" height="11" rx="2"/><path d="M12 3v5M5 13h14"/></svg>',
+  car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16V11l2-5h10l2 5v5M3 16h18M7 19v-3M17 19v-3M5 11h14"/></svg>',
+  dot: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4"/></svg>',
+  ext: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+  wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h11v4"/><rect x="4" y="7" width="16" height="12" rx="2"/><circle cx="16" cy="13" r="1.2" fill="currentColor"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>',
+  l: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>',
+  r: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
+};
+
+/* ================= utils ================= */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const yen = (n) => '¥' + Math.round(Number(n) || 0).toLocaleString('ja-JP');
+const uid = () => Math.random().toString(36).slice(2, 9);
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const parseD = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const md = (s) => { const d = parseD(s); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const wd = (s) => WD[parseD(s).getDay()];
+const todayStr = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+const DAYC = ['#C49A3A', '#2B8C83', '#D8432B', '#3D5BA9', '#8D4E85', '#4E8B3A'];
+const CITYC = { 'マカオ': '#C49A3A', '香港': '#D8432B' };
+const cityColor = (c) => CITYC[c] || '#3D5BA9';
+const hashColor = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return DAYC[h % DAYC.length]; };
+const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) { /* ignore */ } };
+
+/* ================= state ================= */
+const S = { data: null, tab: 'plan', day: null, credits: {}, ctx: null, online: true };
+
+function normalize(d) {
+  d = d && typeof d === 'object' ? d : {};
+  const seed = window.SEED;
+  for (const k of ['hotels', 'spots', 'days', 'flights', 'budget']) if (!Array.isArray(d[k])) d[k] = JSON.parse(JSON.stringify(seed[k]));
+  d.trip = d.trip || seed.trip;
+  d.walica = d.walica || seed.walica;
+  const fix = (arr) => arr.forEach((x) => { if (!x.id) x.id = uid(); });
+  ['hotels', 'spots', 'flights', 'budget', 'days'].forEach((k) => fix(d[k]));
+  d.days.forEach((day) => { if (!Array.isArray(day.items)) day.items = []; fix(day.items); });
+  d.days.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return d;
+}
+const cache = () => { try { localStorage.setItem(CONFIG.cacheKey, JSON.stringify(S.data)); } catch (e) { /* ignore */ } };
+const cached = () => { try { return JSON.parse(localStorage.getItem(CONFIG.cacheKey)); } catch (e) { return null; } };
+
+/* ================= places & photos ================= */
+const PLACE_BY_K = Object.fromEntries(window.PLACES.map((p) => [p.k, p]));
+function libPlace(name) {
+  const n = String(name || '').toLowerCase();
+  if (!n) return null;
+  return window.PLACES.find((p) => p.names.some((a) => n.includes(a.toLowerCase()))) || null;
+}
+/* 項目 → 場所情報（座標・写真・エリア）。ライブラリ優先、なければ項目に保存された座標。 */
+function placeOf(it) {
+  const lib = libPlace(it.name);
+  if (lib) return { ...lib, ph: lib.k };
+  if (it.lat && it.lng) return { k: null, ph: null, q: it.name, lat: +it.lat, lng: +it.lng, area: '' };
+  return null;
+}
+const photosOf = (p) => (p && p.ph && S.credits[p.ph]) || [];
+const gmapUrl = (name, p) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((p && p.q) || name)}`;
+
+function imgTag(ph, cls = '', sizes = '100vw', lazy = true) {
+  return `<img class="${cls}" src="${ph.small}" srcset="${ph.small} 480w, ${ph.file} 960w" sizes="${sizes}" alt="" ${lazy ? 'loading="lazy"' : ''} decoding="async">`;
+}
+const placeholder = (name, cls = '') => `<div class="ph-ph ${cls}" style="--c:${hashColor(name)}">${esc(String(name || '?').trim().charAt(0))}</div>`;
+
+function carousel(name, p, sizes) {
+  const phs = photosOf(p);
+  if (!phs.length) return `<div class="car"><div class="track">${placeholder(name)}</div></div>`;
+  return `<div class="car"><div class="track">${phs.map((x) => imgTag(x, '', sizes)).join('')}</div>
+    ${phs.length > 1 ? `<div class="dots">${phs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
+    <button class="nav p" data-act="car" data-dir="-1" aria-label="前">${I.l}</button><button class="nav n" data-act="car" data-dir="1" aria-label="次">${I.r}</button>` : ''}</div>`;
+}
+
+/* ================= edit controls ================= */
+const edbar = (kind, id, extra = '') => `<div class="ed edbar">
+  <button class="edbtn" data-act="edit" data-kind="${kind}" data-id="${esc(id)}" ${extra} aria-label="編集">${I.pen}</button>
+  <button class="edbtn del" data-act="del" data-kind="${kind}" data-id="${esc(id)}" ${extra} aria-label="削除">${I.trash}</button></div>`;
+const addbtn = (kind, label, extra = '') => `<button class="ed addbtn" data-act="add" data-kind="${kind}" ${extra}>${I.plus}${esc(label)}</button>`;
+
+/* ================= PLAN ================= */
+function cityOrder(d) {
+  const seen = [];
+  d.days.forEach((x) => x.city && !seen.includes(x.city) && seen.push(x.city));
+  d.hotels.forEach((h) => h.city && !seen.includes(h.city) && seen.push(h.city));
+  return seen;
+}
+const favTotal = (d) => d.hotels.filter((h) => h.fav).reduce((s, h) => s + (Number(h.price) || 0), 0);
+
+function renderPlan() {
+  const d = S.data, t = d.trip;
+  const start = parseD(t.start), end = parseD(t.end), now = parseD(todayStr());
+  const left = Math.round((start - now) / 864e5);
+  let count;
+  if (left > 0) count = `<b>${left}</b><span>日後に出発</span>`;
+  else if (now <= end) count = `<b>DAY${Math.round((now - start) / 864e5) + 1}</b><span>旅の途中</span>`;
+  else count = `<b>✓</b><span>おかえり</span>`;
+
+  const cities = cityOrder(d);
+  const nightsOf = (c) => { const f = d.hotels.find((h) => h.city === c && h.fav) || d.hotels.find((h) => h.city === c); return f ? Number(f.nights) || 0 : 0; };
+  const route = `<div class="route">
+    <div class="stop"><span class="dot"></span><span class="lbl">東京</span></div>
+    ${cities.map((c, i) => `<div class="link">${i === 0 ? I.plane : I.ferry}</div>
+      <div class="stop"><div class="city" style="--c:${cityColor(c)}"><div><b>${nightsOf(c)}</b><small>泊</small></div></div><span class="lbl">${esc(c)}</span></div>`).join('')}
+    <div class="link">${I.plane}</div>
+    <div class="stop"><span class="dot"></span><span class="lbl">東京</span></div></div>`;
+
+  const hotelsBy = cities.map((c) => {
+    const hs = d.hotels.filter((h) => h.city === c).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0));
+    if (!hs.length) return '';
+    return `<div class="sub" style="--c:${cityColor(c)}"><i></i>${esc(c)} · ${nightsOf(c)}泊</div>
+      <div class="cards hotels">${hs.map(hotelCard).join('')}</div>`;
+  }).join('');
+  const others = d.hotels.filter((h) => !cities.includes(h.city));
+
+  const spots = d.spots.map((s) => {
+    const p = placeOf(s);
+    return `<article class="card" data-act="open" data-kind="spot" data-id="${esc(s.id)}">
+      ${carousel(s.name, p, '(min-width:720px) 220px, 50vw')}${edbar('spot', s.id)}
+      <div class="meta"><h3>${esc(s.name)}</h3><p>${esc([s.area, s.memo].filter(Boolean).join(' · '))}</p></div></article>`;
+  }).join('');
+
+  const flights = d.flights.map((f) => {
+    const home = /成田|羽田|関西|東京|NRT|HND|KIX/.test((f.from || '') + (f.fromCode || ''));
+    return `<div class="ticket" style="--c:${home ? 'var(--red)' : 'var(--ink)'}">
+      <div class="tk-top"><span class="code">${esc(f.code)}</span><span>${f.date ? `${md(f.date)} ${wd(f.date)}` : ''}</span></div>
+      <div class="tk-mid"><div class="pt"><b>${esc(f.dep)}</b><span>${esc(f.from)} ${esc(f.fromCode || '')}</span></div>
+        <svg class="pl" viewBox="0 0 64 18"><path d="M2 9h60" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 4"/><g transform="translate(22 0) rotate(90 9 9)">${I.plane.replace('<svg viewBox="0 0 24 24" fill="currentColor">', '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">')}</g></svg>
+        <div class="pt"><b>${esc(f.arr)}</b><span>${esc(f.to)} ${esc(f.toCode || '')}</span></div></div>
+      <div class="tk-bot"><span>${esc(f.who || '')}${f.status ? ` <span class="chip">${esc(f.status)}</span>` : ''}</span><span><b>${yen(f.price)}</b>/人</span></div>
+      ${edbar('flight', f.id)}</div>`;
+  }).join('');
+
+  const bcol = ['var(--ink)', 'var(--gold)', 'var(--red)', 'var(--teal)', '#8D4E85'];
+  const rows = d.budget.map((b, i) => ({ ...b, amount: b.auto ? favTotal(d) : Number(b.amount) || 0, c: bcol[i % bcol.length] }));
+  const total = rows.reduce((s, b) => s + b.amount, 0);
+  const approx = rows.some((b) => b.approx);
+  const totalTxt = approx ? `約¥${Math.round(total / 10000)}万` : yen(total);
+
+  return `<div class="view plan">
+  <section class="hero">
+    <p class="eyebrow">${parseD(t.start).getFullYear()} · ${esc(t.people)} FRIENDS</p>
+    <h1>${esc(t.title).replace('・', '<span>・</span>')}</h1>
+    <div class="hero-row"><div class="dates"><b>${md(t.start)}</b> ${wd(t.start)} → <b>${md(t.end)}</b> ${wd(t.end)}</div><div class="count">${count}</div></div>
+    ${route}
+    <p class="edhint">編集モード · 保存すると全員に反映</p>
+  </section>
+
+  <section class="blk" id="hotels"><div class="h2row"><h2>ホテル</h2><small>1人あたり</small></div>
+    ${hotelsBy}${others.length ? `<div class="cards hotels">${others.map(hotelCard).join('')}</div>` : ''}
+    ${addbtn('hotel', 'ホテルを追加')}
+    <div class="sum"><span>本命の合計</span><b>${yen(favTotal(d))}<small style="font-size:12px;color:var(--mute)">/人</small></b></div>
+  </section>
+
+  <section class="blk" id="spots"><div class="h2row"><h2>スポット</h2><small>${d.spots.length}か所</small></div>
+    <div class="cards two">${spots}</div>${addbtn('spot', 'スポットを追加')}</section>
+
+  <section class="blk" id="flights"><div class="h2row"><h2>フライト</h2></div>
+    <div class="tickets">${flights}</div>${addbtn('flight', 'フライトを追加')}</section>
+
+  <section class="blk" id="budget"><div class="h2row"><h2>予算</h2><small>1人あたり</small></div>
+    <div class="budget">
+      <div class="btotal"><b>${totalTxt}</b><span>${approx ? yen(total) : ''}</span></div>
+      <div class="bar">${rows.map((b) => `<i style="--c:${b.c};flex:${Math.max(b.amount, 1)}"></i>`).join('')}</div>
+      <div class="blegend">${rows.map((b) => `<div class="brow" style="--c:${b.c}"><i></i><span>${esc(b.key)}</span><b>${b.approx ? '約' : ''}${yen(b.amount)}</b>${b.auto ? '<span></span>' : edbar('budget', b.id)}</div>`).join('')}</div>
+      ${addbtn('budget', '項目を追加')}
+      <a class="walica-cta" href="${esc(d.walica)}" target="_blank" rel="noopener">${I.wallet}割り勘は Walica</a>
+    </div></section>
+  ${footer()}
+  </div>`;
+}
+
+function hotelCard(h) {
+  const p = placeOf(h);
+  return `<article class="card" data-act="open" data-kind="hotel" data-id="${esc(h.id)}">
+    <div style="position:relative">${carousel(h.name, p, '(min-width:720px) 330px, 100vw')}
+    ${h.fav ? `<span class="stamp">${I.star}本命</span>` : ''}${edbar('hotel', h.id)}</div>
+    <div class="meta"><h3>${esc(h.name)}</h3><p>${esc([h.area, h.memo].filter(Boolean).join(' · '))}</p>
+    <p class="price"><b>${yen(h.price)}</b><span>/人</span><em>${esc(h.nights)}泊</em></p></div></article>`;
+}
+
+function footer() {
+  const keys = Object.keys(S.credits);
+  return `<footer><details><summary>写真・地図の出典</summary><ul>
+    ${keys.map((k) => S.credits[k].map((c) => `<li>${esc((PLACE_BY_K[k] || { names: [k] }).names[0])}: <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.author)}</a> / ${esc(c.license)}</li>`).join('')).join('')}
+    <li>地図: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</li>
+    <li>写真: Wikimedia Commons（各ライセンスに従う）</li></ul></details></footer>`;
+}
+
+/* ================= SHIORI ================= */
+function moveIcon(m) {
+  m = String(m || '');
+  if (/フェリー|船|ジェット/.test(m)) return I.ferry;
+  if (/バス/.test(m)) return I.bus;
+  if (/徒歩|歩/.test(m)) return I.walk;
+  if (/トラム|ロープウェイ|ケーブル/.test(m)) return I.tram;
+  if (/MTR|電車|地下鉄|鉄道|エクスプレス/.test(m)) return I.train;
+  if (/タクシー|車|Uber/.test(m)) return I.car;
+  if (/飛行機|✈/.test(m)) return I.plane;
+  return I.dot;
+}
+
+function renderShiori() {
+  const d = S.data;
+  if (!d.days.length) return `<div class="view">${addbtn('item', '項目を追加')}</div>`;
+  const today = todayStr();
+  let di = d.days.findIndex((x) => x.id === S.day);
+  if (di < 0) { di = Math.max(0, d.days.findIndex((x) => x.date === today)); S.day = d.days[di].id; }
+  const day = d.days[di], c = DAYC[di % DAYC.length];
+
+  const chips = d.days.map((x, i) => `<button class="dchip ${x.date === today ? 'today' : ''}" role="tab" style="--c:${DAYC[i % DAYC.length]}" data-act="day" data-id="${esc(x.id)}" aria-selected="${x.id === day.id}">
+    <small>DAY${i + 1}</small><b>${parseD(x.date).getDate()}</b><span>${wd(x.date)}</span></button>`).join('');
+
+  const items = day.items.map((it, i) => {
+    const p = placeOf(it), ph = photosOf(p)[0];
+    const leg = it.move && i > 0 ? `<li class="leg"><span class="ic">${moveIcon(it.move)}</span>${esc(it.move)}</li>` : '';
+    return `${leg}<li class="ev" data-act="open" data-kind="item" data-id="${esc(it.id)}">
+      <span class="node">${i + 1}</span>
+      ${ph ? imgTag(ph, 'th', '76px') : placeholder(it.name, 'th')}
+      <div class="tx"><span class="tm">${esc(it.time)}</span><b>${esc(it.name)}</b><span>${esc(it.text)}</span></div>
+      ${edbar('item', it.id, `data-day="${esc(day.id)}"`)}</li>`;
+  }).join('');
+
+  const last = di === d.days.length - 1;
+  const inn = !last && (d.hotels.find((h) => h.fav && h.city === day.city));
+  const innP = inn && placeOf(inn), innPh = innP && photosOf(innP)[0];
+  const tonight = inn ? `<div class="tonight" data-act="open" data-kind="hotel" data-id="${esc(inn.id)}">
+      ${innPh ? imgTag(innPh, '', '76px') : placeholder(inn.name)}<div><small>今夜の宿</small><b>${esc(inn.name)}</b></div></div>` : '';
+
+  return `<div class="view shiori" style="--c:${c}">
+    <nav class="daybar" role="tablist">${chips}</nav>
+    <div class="dayhead"><div><h2>${esc(day.title || day.city || '')}</h2><p>${md(day.date)} ${wd(day.date)}${day.city ? ` · ${esc(day.city)}` : ''}</p></div>${edbar('day', day.id)}</div>
+    <p class="edhint">編集モード · 保存すると全員に反映</p>
+    <div class="schem">${schematic(day, c)}<button class="open-map" data-act="day-map">${I.map}<span>地図で見る</span>${I.r}</button></div>
+    <ol class="tl">${items}</ol>
+    ${addbtn('item', '予定を追加', `data-day="${esc(day.id)}"`)}
+    ${tonight}
+    ${footer()}
+  </div>`;
+}
+
+/* 模式図マップ: 実座標を元に配置し、近すぎるピンは押し広げて読みやすくする */
+function schematic(day, color) {
+  const W = 360, H = 260, PX = 50, PY = 40;
+  const pts = day.items.map((it, i) => ({ it, i, p: placeOf(it) })).filter((o) => o.p);
+  if (!pts.length) return `<svg viewBox="0 0 ${W} 120"><text x="${W / 2}" y="64" text-anchor="middle" font-size="13" fill="#8C8F9A">場所を追加すると地図が出ます</text></svg>`;
+  // 各軸: 実座標の比率と「順位で等間隔」をブレンド → 方角は保ちつつ密集を解く
+  const axis = (vals, flip) => {
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo;
+    const uniq = [...new Set(vals)].sort((a, b) => a - b);
+    return vals.map((v) => {
+      const g = span > 1e-4 ? (v - lo) / span : 0.5;
+      const r = uniq.length > 1 ? uniq.indexOf(v) / (uniq.length - 1) : 0.5;
+      const t = span > 1e-4 ? 0.35 * g + 0.65 * r : 0.5;
+      return flip ? 1 - t : t;
+    });
+  };
+  const xs = axis(pts.map((o) => o.p.lng), false), ys = axis(pts.map((o) => o.p.lat), true);
+  pts.forEach((o, n) => { o.x = PX + xs[n] * (W - 2 * PX); o.y = PY + ys[n] * (H - 2 * PY - 10); });
+  const MIN = 104;
+  for (let k = 0; k < 200; k++) {
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const A = pts[i], B = pts[j];
+      let dx = B.x - A.x, dy = B.y - A.y, dd = Math.hypot(dx, dy);
+      if (dd < MIN) {
+        if (dd < 0.01) { dx = (j % 2 ? 1 : -1); dy = 0.6; dd = 1; }
+        const push = (MIN - dd) / 2;
+        A.x -= (dx / dd) * push; A.y -= (dy / dd) * push; B.x += (dx / dd) * push; B.y += (dy / dd) * push;
+      }
+    }
+    pts.forEach((o) => { o.x = Math.min(W - PX, Math.max(PX, o.x)); o.y = Math.min(H - PY, Math.max(PY, o.y)); });
+  }
+  const tw = (t, fs) => [...String(t)].reduce((s2, ch) => s2 + (ch.charCodeAt(0) > 255 ? fs : fs * 0.6), 0);
+  const clampX = (x, w) => Math.min(W - 6 - w / 2, Math.max(6 + w / 2, x));
+  const hit = (r1, r2) => r1.x < r2.x + r2.w && r2.x < r1.x + r1.w && r1.y < r2.y + r2.h && r2.y < r1.y + r1.h;
+  const boxes = pts.map((o) => ({ x: o.x - 15, y: o.y - 15, w: 30, h: 30 }));
+  // 導線の制御点
+  const segs = [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, len = Math.hypot(b.x - a.x, b.y - a.y);
+    const sg = i % 2 ? 1 : -1, nx = -(b.y - a.y) / (len || 1), ny = (b.x - a.x) / (len || 1);
+    segs.push({ a, b, len, cx: mx + nx * len * 0.18 * sg, cy: my + ny * len * 0.18 * sg, i });
+  }
+  const at = (s2, t) => ({ x: (1 - t) ** 2 * s2.a.x + 2 * (1 - t) * t * s2.cx + t * t * s2.b.x, y: (1 - t) ** 2 * s2.a.y + 2 * (1 - t) * t * s2.cy + t * t * s2.b.y });
+  // ピン名ラベル: 隣の導線と反対側（上下）に置く
+  pts.forEach((o, n) => {
+    const name = [...String(o.it.name).split('・')[0]].slice(0, 9).join('');
+    const w = tw(name, 11.5) + 6;
+    const nb = [pts[n - 1], pts[n + 1]].filter(Boolean);
+    const dy = nb.reduce((s2, q) => s2 + (q.y - o.y), 0);
+    let below = dy <= 0;
+    if (o.y < PY + 12) below = true;
+    if (o.y > H - PY - 12) below = false;
+    const mk = (bl) => ({ x: clampX(o.x, w) - w / 2, y: bl ? o.y + 18 : o.y - 32, w, h: 16 });
+    let box = mk(below);
+    if (boxes.some((b2) => hit(b2, box))) { const alt = mk(!below); if (!boxes.some((b2) => hit(b2, alt))) { below = !below; box = alt; } }
+    boxes.push(box);
+    Object.assign(o, { name, below, lx: box.x + w / 2, ly: box.y + 12.5 });
+    o.hotel = S.data.hotels.find((x) => { const hp = placeOf(x); return hp && hp.k && hp.k === o.p.k; });
+    if (o.hotel) {
+      o.px = o.x > W - 100 ? o.x - 81 : o.x + 15; o.py = below ? o.y - 24 : o.y + 6;
+      boxes.push({ x: o.px, y: o.py, w: 66, h: 18 });
+    }
+  });
+  // にぎわいエリア（点線）
+  const groups = {};
+  pts.forEach((o) => { if (o.p.area && window.AREAS[o.p.area]) (groups[o.p.area] = groups[o.p.area] || []).push(o); });
+  const areas = Object.entries(groups).map(([k, g]) => {
+    const A = window.AREAS[k];
+    const cx = g.reduce((s2, o) => s2 + o.x, 0) / g.length, cy = g.reduce((s2, o) => s2 + o.y, 0) / g.length;
+    const r = Math.max(...g.map((o) => Math.hypot(o.x - cx, o.y - cy))) + 34;
+    let lbl = `${A.name} · ${A.vibe}`, lw = tw(lbl, 10.5), lb = null, ty = 0;
+    const tryAt = (text) => {
+      const w2 = tw(text, 10.5);
+      const cands = [[cx, cy - r - 6], [cx, cy + r + 14], [cx - r * 0.75, cy - r * 0.75], [cx + r * 0.75, cy - r * 0.75], [cx - r * 0.75, cy + r * 0.8], [cx + r * 0.75, cy + r * 0.8], [cx, cy + r * 0.55]];
+      for (const [x2, y0] of cands) {
+        const y2 = Math.min(H - 6, Math.max(14, y0));
+        const t2 = { x: clampX(x2, w2) - w2 / 2, y: y2 - 11, w: w2, h: 14 };
+        if (!boxes.some((b2) => hit(b2, t2))) return { t2, y2, w2 };
+      }
+      return null;
+    };
+    const got = tryAt(lbl) || ((lbl = A.vibe), tryAt(lbl));
+    if (got) { lb = got.t2; ty = got.y2; lw = got.w2; boxes.push(lb); }
+    const label = lb ? `<text x="${lb.x + lw / 2}" y="${ty}" text-anchor="middle" font-size="10.5" font-weight="700" fill="${A.color}" stroke="#FFFDF8" stroke-width="3" paint-order="stroke">${esc(lbl)}</text>` : '';
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${r + 10}" ry="${r}" fill="${A.color}" fill-opacity=".07" stroke="${A.color}" stroke-width="1.6" stroke-dasharray="5 5"/>
+${label}`;
+  }).join('');
+  // 導線 + 所要時間（線沿い、他のラベルと重ならない位置を探す）
+  let paths = '', pills = '';
+  segs.forEach((g) => {
+    paths += `<path class="route-path" style="--len:${Math.ceil(g.len * 1.1)};animation-delay:${0.15 + g.i * 0.18}s" d="M${g.a.x} ${g.a.y}Q${g.cx} ${g.cy} ${g.b.x} ${g.b.y}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`;
+    if (!g.b.it.move) return;
+    const txt = String(g.b.it.move), w = Math.min(150, tw(txt, 10.5) + 16);
+    const ov = (r1) => boxes.reduce((s2, r2) => s2 + Math.max(0, Math.min(r1.x + r1.w, r2.x + r2.w) - Math.max(r1.x, r2.x)) * Math.max(0, Math.min(r1.y + r1.h, r2.y + r2.h) - Math.max(r1.y, r2.y)), 0);
+    let best = null, bestOv = Infinity;
+    search: for (const off of [0, -15, 15, -28, 28]) for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78]) {
+      const q = at(g, t), box = { x: clampX(q.x, w) - w / 2, y: Math.min(H - 22, Math.max(2, q.y - 10 + off)), w, h: 20 };
+      const o2 = ov(box);
+      if (o2 < bestOv) { best = box; bestOv = o2; }
+      if (!o2) break search;
+    }
+    boxes.push(best);
+    pills += `<g class="pop" style="animation-delay:${0.5 + g.i * 0.18}s"><rect x="${best.x}" y="${best.y}" width="${w}" height="20" rx="10" fill="#fff" stroke="${color}" stroke-width="1.2"/>
+      <text x="${best.x + w / 2}" y="${best.y + 13.8}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2B4A">${esc(txt)}</text></g>`;
+  });
+  // ピン（ホテルは値段つき）
+  const pins = pts.map((o, n) => {
+    const h = o.hotel, px = o.px, py = o.py;
+    const price = h ? `<g><rect x="${px}" y="${py}" width="66" height="18" rx="9" fill="#C49A3A"/><text x="${px + 33}" y="${py + 13}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff" font-family="DM Sans, sans-serif">${yen(h.price)}</text></g>` : '';
+    return `<g class="pin pop" style="animation-delay:${0.1 + n * 0.16}s" data-act="open" data-kind="item" data-id="${esc(o.it.id)}">
+      <circle class="b" cx="${o.x}" cy="${o.y}" r="13" fill="${color}" stroke="#fff" stroke-width="3"/>
+      <text x="${o.x}" y="${o.y + 4.5}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fff" font-family="DM Sans, sans-serif">${o.i + 1}</text>
+      <text x="${o.lx}" y="${o.ly}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2B4A" stroke="#FFFDF8" stroke-width="3" paint-order="stroke">${esc(o.name)}</text>${price}</g>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="導線図">${areas}${paths}${pills}${pins}</svg>`;
+}
+
+/* ================= render ================= */
+function render(dir) {
+  const main = $('#main');
+  const y = window.scrollY;
+  main.innerHTML = S.tab === 'plan' ? renderPlan() : renderShiori();
+  if (dir) { const v = main.firstElementChild; if (dir < 0) v.classList.add('left'); } else main.firstElementChild.style.animation = 'none';
+  if (!dir) window.scrollTo(0, y);
+  $('#seg').dataset.tab = S.tab;
+  document.querySelectorAll('#seg button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
+  $('#fab-walica').href = S.data.walica; $('#pn-walica').href = S.data.walica;
+  bindCarousels();
+  const sel = document.querySelector('.dchip[aria-selected="true"]');
+  if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
+function bindCarousels() {
+  document.querySelectorAll('.car .track').forEach((tr) => {
+    const dots = tr.parentElement.querySelectorAll('.dots i');
+    if (!dots.length) return;
+    tr.addEventListener('scroll', () => {
+      const i = Math.round(tr.scrollLeft / tr.clientWidth);
+      dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    }, { passive: true });
+  });
+}
+
+function setTab(tab, push = true) {
+  if (tab === S.tab) return;
+  const dir = tab === 'shiori' ? 1 : -1;
+  S.tab = tab; buzz();
+  render(dir);
+  window.scrollTo({ top: 0 });
+  if (push) history.replaceState(null, '', '#' + tab + (tab === 'shiori' && S.day ? '/' + S.day : ''));
+}
+
+/* ================= map panel ================= */
+let map = null, tileLayer = null, routeLayer = null, markLayer = null, tileOk = 0, tileErr = 0;
+const isDesktop = () => window.matchMedia('(min-width: 1000px)').matches;
+
+function ensureMap() {
+  if (map || !window.L) return;
+  map = L.map('map', { zoomControl: isDesktop(), attributionControl: true, tap: true, zoomSnap: 0.5 });
+  map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+  tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  }).addTo(map);
+  tileLayer.on('tileload', () => { tileOk++; const f = $('#map .map-fail'); if (f) f.remove(); });
+  tileLayer.on('tileerror', () => {
+    tileErr++;
+    if (tileErr >= 4 && !tileOk && !$('#map .map-fail')) {
+      $('#map').insertAdjacentHTML('beforeend', '<div class="map-fail"><div>地図を読み込めません<br>右上の ↗ でGoogleマップへ</div></div>');
+    }
+  });
+  Object.values(window.AREAS).forEach((A) => {
+    L.circle([A.lat, A.lng], { radius: A.r, color: A.color, weight: 2, dashArray: '6 7', fillColor: A.color, fillOpacity: 0.06, interactive: false }).addTo(map);
+    L.marker([A.lat + A.r / 111000, A.lng], { interactive: false, icon: L.divIcon({ className: '', html: `<div class="mk-area" style="--c:${A.color};transform:translate(-50%,-120%)">${esc(A.name)} · ${esc(A.vibe)}</div>`, iconSize: [0, 0] }) }).addTo(map);
+  });
+  routeLayer = L.layerGroup().addTo(map);
+  markLayer = L.layerGroup().addTo(map);
+}
+
+/* ctx: { name, sub, place, day? } */
+function openPanel(ctx) {
+  S.ctx = ctx;
+  const p = ctx.place;
+  $('#pn-name').textContent = ctx.name;
+  $('#pn-sub').textContent = ctx.sub || '';
+  $('#pn-gmap').href = gmapUrl(ctx.name, p);
+  const phs = photosOf(p);
+  $('#pn-strip').innerHTML = phs.map((x, i) => `<button data-act="lb" data-i="${i}" aria-label="写真を拡大">${imgTag(x, '', '135px', false)}</button>`).join('');
+  $('#pn-strip').scrollLeft = 0;
+  const wasOpen = document.body.classList.contains('panel-open');
+  document.body.classList.add('panel-open');
+  $('#panel').setAttribute('aria-hidden', 'false');
+  ensureMap();
+  if (!map) return;
+  const go = () => {
+    map.invalidateSize();
+    routeLayer.clearLayers(); markLayer.clearLayers();
+    const color = ctx.color || '#D8432B';
+    if (ctx.day) {
+      const pts = ctx.day.items.map((it, i) => ({ it, i, p: placeOf(it) })).filter((o) => o.p);
+      if (pts.length > 1) L.polyline(pts.map((o) => [o.p.lat, o.p.lng]), { color, weight: 3, opacity: 0.75, dashArray: '2 8', lineCap: 'round' }).addTo(routeLayer);
+      pts.forEach((o) => {
+        if (p && o.p.lat === p.lat && o.p.lng === p.lng && ctx.item === o.it.id) return;
+        L.marker([o.p.lat, o.p.lng], { icon: L.divIcon({ className: '', html: `<div class="mk-num" style="--c:${color}">${o.i + 1}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }) })
+          .on('click', () => openItem(o.it.id)).addTo(routeLayer);
+      });
+      if (!p && pts.length) { map.fitBounds(pts.map((o) => [o.p.lat, o.p.lng]), { padding: [40, 40], maxZoom: 15 }); return; }
+    }
+    if (p) {
+      L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html: `<div class="mk-pin" style="--c:${color}"></div>`, iconSize: [34, 34], iconAnchor: [17, 40] }) }).addTo(markLayer);
+      map.setView([p.lat, p.lng], 15, { animate: wasOpen });
+    } else {
+      map.setView([22.25, 113.95], 10);
+    }
+  };
+  // パネルの開くアニメーションが終わってから寸法を測り直して中心合わせ
+  setTimeout(go, wasOpen ? 0 : (isDesktop() ? 480 : 380));
+}
+function closePanel() {
+  document.body.classList.remove('panel-open');
+  $('#panel').setAttribute('aria-hidden', 'true');
+  S.ctx = null;
+}
+
+function findItem(id) {
+  for (const day of S.data.days) { const it = day.items.find((x) => x.id === id); if (it) return { it, day }; }
+  return null;
+}
+function openItem(id) {
+  const f = findItem(id); if (!f) return;
+  const di = S.data.days.indexOf(f.day);
+  openPanel({ name: f.it.name, sub: [f.it.time, f.it.text].filter(Boolean).join(' · '), place: placeOf(f.it), day: f.day, item: id, color: DAYC[di % DAYC.length] });
+}
+function openThing(kind, id) {
+  buzz();
+  if (kind === 'item') return openItem(id);
+  if (kind === 'hotel') {
+    const h = S.data.hotels.find((x) => x.id === id); if (!h) return;
+    return openPanel({ name: h.name, sub: `${yen(h.price)}/人 · ${h.nights}泊${h.area ? ' · ' + h.area : ''}`, place: placeOf(h), color: cityColor(h.city) });
+  }
+  if (kind === 'spot') {
+    const s = S.data.spots.find((x) => x.id === id); if (!s) return;
+    return openPanel({ name: s.name, sub: [s.area, s.memo].filter(Boolean).join(' · '), place: placeOf(s), color: '#D8432B' });
+  }
+}
+
+/* sheet: 下にスワイプで閉じる */
+(function dragSheet() {
+  let y0 = null, dy = 0;
+  document.addEventListener('touchstart', (e) => { if (isDesktop() || !e.target.closest('#pn-head') || e.target.closest('button,a')) return; y0 = e.touches[0].clientY; dy = 0; $('#panel').style.transition = 'none'; }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); $('#panel').style.transform = `translateY(${dy}px)`; }, { passive: true });
+  document.addEventListener('touchend', () => { if (y0 === null) return; const P = $('#panel'); P.style.transition = ''; P.style.transform = ''; if (dy > 80) closePanel(); y0 = null; });
+})();
+
+/* ================= lightbox ================= */
+function openLightbox(phs, idx) {
+  if (!phs.length) return;
+  const lb = $('#lb');
+  lb.innerHTML = `<div class="lb-track">${phs.map((x) => `<figure><img src="${x.file}" alt="" decoding="async"></figure>`).join('')}</div>
+    <div class="lb-cnt"></div><div class="lb-cap"></div><button class="iconbtn" data-act="lb-close" aria-label="閉じる">${I.x}</button>`;
+  lb.hidden = false;
+  const tr = $('.lb-track', lb);
+  const upd = () => {
+    const i = Math.round(tr.scrollLeft / tr.clientWidth), c = phs[i] || phs[0];
+    $('.lb-cnt', lb).textContent = `${i + 1} / ${phs.length}`;
+    $('.lb-cap', lb).innerHTML = `© <a href="${esc(c.page)}" target="_blank" rel="noopener">${esc(c.author)}</a> · ${esc(c.license)} · Wikimedia Commons`;
+  };
+  tr.addEventListener('scroll', upd, { passive: true });
+  requestAnimationFrame(() => { tr.scrollLeft = idx * tr.clientWidth; upd(); });
+}
+const closeLightbox = () => { $('#lb').hidden = true; $('#lb').innerHTML = ''; };
+
+/* ================= edit ================= */
+const SCHEMA = {
+  hotel: { t: 'ホテル', f: [['name', '名前', 'text', true], ['city', '都市', 'opts', false, ['マカオ', '香港']], ['area', 'エリア'], [['nights', '泊数', 'num'], ['price', '1人あたり ¥', 'num']], ['fav', '本命', 'bool'], ['memo', 'ひとこと']] },
+  spot: { t: 'スポット', f: [['name', '名前', 'text', true], ['area', 'エリア'], ['memo', 'ひとこと']] },
+  item: { t: '予定', f: [[['time', '時刻', 'text'], ['name', '場所', 'text', true]], ['text', 'ひとこと'], ['move', 'ここまでの移動（例: バス 約1時間）']] },
+  flight: { t: 'フライト', f: [[['code', '便名', 'text', true], ['date', '日付', 'date']], [['from', '出発', 'text'], ['dep', '時刻', 'text']], [['to', '到着', 'text'], ['arr', '時刻', 'text']], [['price', '¥/人', 'num'], ['who', '誰が', 'text']], ['status', '状態（例: 予約済み）']] },
+  budget: { t: '予算', f: [['key', '項目', 'text', true], ['amount', '金額 ¥/人', 'num'], ['approx', '概算（約）', 'bool']] },
+  day: { t: 'この日', f: [['title', 'タイトル', 'text', true], ['city', '泊まる都市', 'opts', false, ['マカオ', '香港']]] },
+};
+const listOf = (d, kind, dayId) => ({ hotel: d.hotels, spot: d.spots, flight: d.flights, budget: d.budget, day: d.days })[kind] || ((d.days.find((x) => x.id === dayId) || {}).items);
+
+function fieldHtml([k, label, type = 'text', req, opts], v) {
+  if (type === 'opts') return `<div class="fld"><span>${label}</span><div class="opts" data-k="${k}">${opts.map((o) => `<button type="button" data-act="opt" data-v="${esc(o)}" aria-pressed="${o === v}">${esc(o)}</button>`).join('')}</div></div>`;
+  if (type === 'bool') return `<div class="fld"><div class="opts" data-k="${k}" data-bool="1"><button type="button" data-act="opt" data-v="1" aria-pressed="${!!v}">${I.star.replace('<svg', '<svg width="14" height="14" style="vertical-align:-2px;margin-right:4px"')}${label}</button></div></div>`;
+  const it = type === 'num' ? 'inputmode="numeric"' : '';
+  return `<label class="fld"><span>${label}</span><input name="${k}" type="${type === 'date' ? 'date' : 'text'}" ${it} value="${esc(v ?? '')}" ${req ? 'required' : ''} autocomplete="off"></label>`;
+}
+
+function openForm(kind, id, dayId) {
+  const sc = SCHEMA[kind];
+  const list = listOf(S.data, kind, dayId) || [];
+  const cur = id ? list.find((x) => x.id === id) || {} : (kind === 'hotel' ? { city: '香港', nights: 3 } : {});
+  const rows = sc.f.map((f) => Array.isArray(f[0]) ? `<div class="fld row2">${f.map((g) => fieldHtml(g, cur[g[0]])).join('')}</div>` : fieldHtml(f, cur[f[0]])).join('');
+  const sh = $('#sheet');
+  sh.innerHTML = `<form class="sh" novalidate><h3>${esc(sc.t)}を${id ? '編集' : '追加'}</h3>${rows}
+    <div class="sh-err" hidden></div>
+    <div class="sh-act"><button type="button" class="cancel" data-act="sheet-close">キャンセル</button><button type="submit" class="ok">保存</button></div></form>`;
+  sh.hidden = false;
+  const form = $('form', sh);
+  setTimeout(() => { const first = $('input', form); if (first && !id && !('ontouchstart' in window)) first.focus(); }, 80);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const vals = {};
+    form.querySelectorAll('input').forEach((inp) => { vals[inp.name] = inp.value.trim(); });
+    form.querySelectorAll('.opts').forEach((o) => {
+      const on = o.querySelector('[aria-pressed="true"]');
+      vals[o.dataset.k] = o.dataset.bool ? !!on : (on ? on.dataset.v : '');
+    });
+    const err = $('.sh-err', form);
+    const flatReq = sc.f.flatMap((f) => (Array.isArray(f[0]) ? f : [f])).filter((f) => f[3]).map((f) => f[0]);
+    if (flatReq.some((k) => !vals[k])) { err.hidden = false; err.textContent = '名前を入れてください'; return; }
+    ['nights', 'price', 'amount'].forEach((k) => { if (k in vals) vals[k] = Number(String(vals[k]).replace(/[^\d.]/g, '')) || 0; });
+    const ok = $('.ok', form); ok.disabled = true; ok.textContent = '保存中…'; err.hidden = true;
+    // 場所ライブラリにない新しい場所は、座標を一度だけ調べて保存しておく
+    if ((kind === 'item' || kind === 'spot' || kind === 'hotel') && vals.name && !libPlace(vals.name) && (!id || cur.name !== vals.name || !cur.lat)) {
+      const g = await geocode(vals.name);
+      vals.lat = g ? g.lat : ''; vals.lng = g ? g.lng : '';
+    }
+    const done = await commit((d) => {
+      const L2 = listOf(d, kind, dayId);
+      if (!L2) throw new Error('missing');
+      const ex = id && L2.find((x) => x.id === id);
+      if (ex) Object.assign(ex, vals);
+      else L2.push({ id: uid(), ...vals });
+      if (kind === 'day') d.days.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    }, id ? '保存しました' : '追加しました');
+    if (done) closeSheet();
+    else { ok.disabled = false; ok.textContent = '保存'; err.hidden = false; err.textContent = '保存できませんでした。通信を確認してもう一度'; }
+  });
+}
+const closeSheet = () => { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; };
+
+async function geocode(q) {
+  try {
+    const u = `https://nominatim.openstreetmap.org/search?format=json&limit=1&bounded=1&viewbox=113.45,22.6,114.45,22.05&accept-language=ja&q=${encodeURIComponent(q)}`;
+    const r = await fetch(u, { headers: { Accept: 'application/json' } });
+    const j = await r.json();
+    return j[0] ? { lat: +(+j[0].lat).toFixed(5), lng: +(+j[0].lon).toFixed(5) } : null;
+  } catch (e) { return null; }
+}
+
+/* 保存: 最新を取り直してから変更を当て、全体を書き戻す（他の人の編集を潰しにくくする） */
+async function commit(mutate, msg) {
+  setSync('saving');
+  try {
+    const latest = normalize(await store.load());
+    mutate(latest);
+    latest.updatedAt = Date.now();
+    await store.save(latest);
+    S.data = latest; cache(); setSync('ok');
+    render(); toast(msg); buzz();
+    return true;
+  } catch (e) {
+    console.error(e); setSync('off');
+    toast('保存できませんでした', true);
+    return false;
+  }
+}
+
+function armDelete(btn) {
+  if (btn.classList.contains('armed')) {
+    const { kind, id, day } = btn.dataset;
+    commit((d) => {
+      const L2 = listOf(d, kind, day);
+      const i = L2 ? L2.findIndex((x) => x.id === id) : -1;
+      if (i >= 0) L2.splice(i, 1);
+    }, '削除しました');
+    return;
+  }
+  btn.classList.add('armed'); btn.textContent = '削除する'; buzz();
+  setTimeout(() => { if (btn.isConnected) { btn.classList.remove('armed'); btn.innerHTML = I.trash; } }, 3000);
+}
+
+/* ================= toast / sync ================= */
+let toastT;
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200);
+}
+function setSync(s) { const el = $('#sync'); el.className = 'sync ' + (s === 'ok' ? '' : s); el.title = { ok: '同期済み', saving: '保存中', off: 'オフライン（手元のデータを表示中）' }[s]; }
+
+/* ================= events ================= */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const a = el.dataset.act;
+  if (a === 'tab') return setTab(el.dataset.tab);
+  if (a === 'day') { S.day = el.dataset.id; buzz(); render(); history.replaceState(null, '', '#shiori/' + S.day); if (S.ctx && S.ctx.day) dayMap(); return; }
+  if (a === 'open') {
+    if (e.target.closest('.nav')) return;
+    return openThing(el.dataset.kind, el.dataset.id);
+  }
+  if (a === 'car') {
+    e.stopPropagation();
+    const tr = el.parentElement.querySelector('.track');
+    tr.scrollBy({ left: tr.clientWidth * Number(el.dataset.dir), behavior: 'smooth' });
+    return;
+  }
+  if (a === 'day-map') return dayMap();
+  if (a === 'close-panel') return closePanel();
+  if (a === 'lb') return openLightbox(photosOf(S.ctx && S.ctx.place), Number(el.dataset.i));
+  if (a === 'lb-close') return closeLightbox();
+  if (a === 'toggle-edit') { const on = document.body.classList.toggle('editing'); buzz(); renderFab(); toast(on ? '編集モード' : '編集を終了'); return; }
+  if (a === 'edit') return openForm(el.dataset.kind, el.dataset.id, el.dataset.day);
+  if (a === 'add') return openForm(el.dataset.kind, null, el.dataset.day);
+  if (a === 'del') return armDelete(el);
+  if (a === 'sheet-close') return closeSheet();
+  if (a === 'opt') {
+    const g = el.parentElement;
+    if (g.dataset.bool) el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true');
+    else g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === el));
+  }
+});
+document.addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('#lb').hidden) return closeLightbox();
+  if (!$('#sheet').hidden) return closeSheet();
+  if (S.ctx) closePanel();
+});
+window.addEventListener('scroll', () => $('#top').classList.toggle('scrolled', window.scrollY > 4), { passive: true });
+
+function dayMap() {
+  const di = S.data.days.findIndex((x) => x.id === S.day); if (di < 0) return;
+  const day = S.data.days[di];
+  openPanel({ name: `DAY${di + 1} · ${day.title || ''}`, sub: `${md(day.date)} ${wd(day.date)} · ${day.items.length}か所`, place: null, day, color: DAYC[di % DAYC.length] });
+  const first = day.items.map(placeOf).find(Boolean);
+  $('#pn-gmap').href = first ? gmapUrl(day.items[0].name, first) : 'https://www.google.com/maps';
+}
+
+function renderFab() {
+  const on = document.body.classList.contains('editing');
+  $('#fab-edit').innerHTML = on ? `${I.check}<span class="t">完了</span>` : I.pen;
+  $('#fab-edit').setAttribute('aria-label', on ? '編集を終了' : '編集');
+}
+
+/* ================= boot ================= */
+async function refresh(silent) {
+  try {
+    const remote = normalize(await store.load());
+    const changed = JSON.stringify(remote) !== JSON.stringify(S.data);
+    S.data = remote; cache(); setSync('ok');
+    if (changed && $('#sheet').hidden) render();
+  } catch (e) {
+    setSync('off');
+    if (!silent) console.warn('store unreachable, using local data', e);
+  }
+}
+
+async function boot() {
+  $('#pn-gmap').innerHTML = I.ext; $('#pn-close').innerHTML = I.x; $('#pn-walica').innerHTML = I.wallet;
+  $('#fab-walica').innerHTML = `${I.wallet}<span>Walica</span>`;
+  renderFab();
+  S.data = normalize(cached() || JSON.parse(JSON.stringify(window.SEED)));
+  // 写真クレジット
+  try { S.credits = await (await fetch('assets/photos/credits.json')).json(); } catch (e) { S.credits = {}; }
+  // 初期タブ: URL > 旅行中なら今日のしおり > 計画
+  const [h, hd] = location.hash.slice(1).split('/');
+  const t = todayStr();
+  if (h === 'shiori' || h === 'plan') { S.tab = h; if (hd) S.day = hd; } else if (t >= S.data.trip.start && t <= S.data.trip.end) S.tab = 'shiori';
+  render();
+  await refresh();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(true); });
+}
+boot();
