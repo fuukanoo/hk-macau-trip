@@ -892,6 +892,8 @@ function openForm(kind, id, dayId) {
     if (flatReq.some((k) => !vals[k])) { err.hidden = false; err.textContent = '名前を入れてください'; return; }
     ['nights', 'price', 'amount', 'paid', 'ciOpenH', 'ciCloseM'].forEach((k) => { if (k in vals) vals[k] = Number(String(vals[k]).replace(/[^\d.]/g, '')) || 0; });
     if ('pnr' in vals) vals.pnr = vals.pnr.toUpperCase();
+    // 空のままの欄は、もともと無かった項目なら保存しない（データを空欄だらけにしない）
+    Object.keys(vals).forEach((k) => { const v = vals[k]; if (!(k in cur) && (v === '' || v === 0 || (Array.isArray(v) && !v.length))) delete vals[k]; });
     if ('tkt' in vals) vals.tkt = vals.tkt.replace(/[\s-]/g, '');
     const ok = $('.ok', form); ok.disabled = true; ok.textContent = '保存中…'; err.hidden = true;
     // 場所ライブラリにない新しい場所は、座標を一度だけ調べて保存しておく
