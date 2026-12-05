@@ -56,6 +56,8 @@ const I = {
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
   qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4h-1"/></svg>',
   img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+  yen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l5 7 5-7M12 11v9M8 13h8M8 16.5h8"/></svg>',
+  swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>',
   alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>',
 };
 
@@ -74,6 +76,47 @@ const CITYC = { 'マカオ': '#C49A3A', '香港': '#D8432B' };
 const cityColor = (c) => CITYC[c] || '#3D5BA9';
 const hashColor = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return DAYC[h % DAYC.length]; };
 const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch (e) { /* ignore */ } };
+
+/* ================= 為替（円換算） =================
+   サイト内の費用は円で出す。現地通貨の額はデータに残し、表示のときに円にする。
+   レートはキー不要・CORS 可の公開 API から取り、端末に保存。取れないときは保存済み（または同梱）のレートと日付を出す。 */
+const FX0 = { HKD: 20.51, MOP: 19.92, at: Date.UTC(2026, 11, 5), src: 'open.er-api.com', live: false };   // 同梱: 2026-12-05 時点
+const FX_KEY = 'hkmo-fx-v1';
+const CUR = { HKD: { sym: 'HK$', name: '香港ドル' }, MOP: { sym: 'MOP', name: 'マカオ・パタカ' } };
+let FX = (() => { try { const j = JSON.parse(localStorage.getItem(FX_KEY)); if (j && j.HKD && j.MOP) return { ...j, live: false }; } catch (e) { /* ignore */ } return { ...FX0 }; })();
+async function loadFx(force) {
+  if (!force && FX.live) return FX;
+  const tries = [
+    async () => { const r = await fetch('https://open.er-api.com/v6/latest/JPY', { cache: 'no-store' }); const j = await r.json(); if (j.result !== 'success') throw 0; return { HKD: 1 / j.rates.HKD, MOP: 1 / j.rates.MOP, at: j.time_last_update_unix * 1000, src: 'open.er-api.com' }; },
+    async () => { const r = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/jpy.min.json', { cache: 'no-store' }); const j = await r.json(); return { HKD: 1 / j.jpy.hkd, MOP: 1 / j.jpy.mop, at: Date.parse(j.date + 'T00:00:00Z'), src: 'fawazahmed0/currency-api' }; },
+  ];
+  for (const t of tries) {
+    try { const x = await t(); if (x.HKD > 1 && x.MOP > 1) { FX = { ...x, live: true }; try { localStorage.setItem(FX_KEY, JSON.stringify(x)); } catch (e) { /* ignore */ } return FX; } } catch (e) { /* 次へ */ }
+  }
+  FX.live = false; return FX;
+}
+const fxDate = (at) => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()}`; };
+/* 現地の額 → 円（四捨五入で10円単位にしない。表示は約¥） */
+const toJpy = (cur, amt) => (cur === 'JPY' ? amt : amt * (FX[cur] || 0));
+/* 「HK$65」「HKD 65」「MOP 60/台」「¥500」「500円」→ { cur, amt, per } */
+function parseFare(s) {
+  s = String(s || '').trim(); if (!s) return null;
+  const per = (s.match(/\/\s*(人|台|回|往復)/) || [])[1] || '人';
+  const num = (t) => Number(String(t).replace(/,/g, ''));
+  let m;
+  if ((m = s.match(/(?:HK\$|HKD)\s*([\d,.]+)/i))) return { cur: 'HKD', amt: num(m[1]), per };
+  if ((m = s.match(/(?:MOP\$?|パタカ)\s*([\d,.]+)/i)) || (m = s.match(/([\d,.]+)\s*(?:MOP|パタカ)/i))) return { cur: 'MOP', amt: num(m[1]), per };
+  if ((m = s.match(/[¥￥]\s*([\d,]+)/)) || (m = s.match(/([\d,]+)\s*円/))) return { cur: 'JPY', amt: num(m[1]), per };
+  if (/無料|0円|free/i.test(s)) return { cur: 'JPY', amt: 0, per };
+  return null;
+}
+/* 一覧用の短い円表記: 「¥1,330」（1人以外は「/台」などを添える） */
+function fareYen(s) {
+  const f = parseFare(s); if (!f) return '';
+  if (!f.amt) return '無料';
+  return `${f.cur === 'JPY' ? '' : '約'}${yen(Math.round(toJpy(f.cur, f.amt) / 10) * 10)}${f.per === '人' ? '' : '/' + f.per}`;
+}
+const localTxt = (f) => (f.cur === 'JPY' ? yen(f.amt) : `${CUR[f.cur].sym}${f.amt.toLocaleString('ja-JP')}`);
 
 /* ================= state ================= */
 const S = { data: null, tab: 'plan', day: null, credits: {}, ctx: null, online: true };
@@ -594,6 +637,19 @@ function ciInfo(f) {
 const tktHtml = (s) => { s = String(s || ''); return /^\d{13}$/.test(s) ? `${s.slice(0, 3)}<i></i>${s.slice(3)}` : esc(s); };
 const copyBtn = (v, label = 'コピー') => `<button class="fd-copy" data-act="copy" data-v="${esc(v)}" aria-label="${esc(label)}">${I.copy}<span>コピー</span></button>`;
 const NEED = '<span class="fd-need">要追加</span>';
+/* 座席・搭乗口（チェックイン後に誰かが入れる）。搭乗口は便で共通なので、誰か1人が入れれば全員に出す */
+const gateOf = (f, p) => (p && p.gate) || ((f.pax || []).find((x) => x.gate) || {}).gate || '';
+function gateClose(f) {
+  const dep = depAt(f), m = Number(f.gateCloseM);
+  if (!m || isNaN(dep)) return '';
+  return hm(inTz(dep - m * 6e4, tzOf(f)));
+}
+/* Wallet の搭乗券の「GATE / SEAT / BOARDING」の段。空欄は「当日表示で確認」 */
+function seatGateRow(f, p, big) {
+  const g = gateOf(f, p), seat = p && /^\d{1,2}[A-K]$/i.test(String(p.seat || '').trim()) ? p.seat : '';
+  const cell = (label, v, wait) => `<div class="sg-c ${v ? '' : 'wait'}"><span>${label}</span>${v ? `<b>${esc(v)}</b>` : `<em>${wait}</em>`}</div>`;
+  return `<div class="sg ${big ? 'big' : ''}">${cell('搭乗口', g, '当日表示で確認')}${cell('座席', seat, 'チェックイン後')}${cell('搭乗締切', gateClose(f), '—')}</div>`;
+}
 const extA = (href, label, cls = '') => href ? `<a class="fd-btn ${cls}" href="${esc(href)}" target="_blank" rel="noopener">${esc(label)}${I.ext}</a>` : '';
 
 function flightBody(f) {
@@ -610,6 +666,7 @@ function flightBody(f) {
       <div class="pt"><b>${esc(f.arr)}</b><span>${esc(f.toCode || f.to)}${f.termTo ? ` <em>${esc(f.termTo)}</em>` : ''}</span></div>
     </div>
 
+    ${(f.pax || []).length ? seatGateRow(f, null) : ''}
     <div class="fd-pnr"><span>予約番号</span>${f.pnr ? `<b>${pnrHtml(f.pnr)}</b>${copyBtn(f.pnr, '予約番号をコピー')}` : NEED}${ed('fbook')}</div>
 
     ${ci || f.checkin || f.manage ? `<div class="fd-ci ${ci ? ci.cls : ''}">
@@ -619,7 +676,7 @@ function flightBody(f) {
     <div class="fd-h"><span>搭乗者</span><small>${pax.length ? `${pax.length}人` : ''}</small></div>
     <div class="fd-paxs">${pax.map((p) => `<div class="fd-pax-w"><button class="fd-pax" data-act="ap" data-f="${esc(f.id)}" data-p="${esc(p.id)}">
         <i style="--c:${hashColor(p.nick || p.name)}">${esc(String(p.nick || p.name || '?').charAt(0))}</i>
-        <span class="nm"><b>${esc(p.nick || p.name || '')}</b><small>${esc(p.nick ? p.name || '' : '')}</small></span>
+        <span class="nm"><b>${esc(p.nick || p.name || '')}${/^\d{1,2}[A-K]$/i.test(String(p.seat || '').trim()) ? `<em class="seat">${esc(p.seat)}</em>` : ''}</b><small>${esc(p.nick ? p.name || '' : '')}</small></span>
         <span class="tk">${p.tkt ? `<small>eチケット</small><b>${tktHtml(p.tkt)}</b>` : NEED}</span>
         ${p.pass ? `<span class="q" aria-label="搭乗券あり">${I.qr}</span>` : ''}<span class="go">${I.r}</span></button>
         ${edbar('pax', p.id, `data-day="${esc(f.id)}"`)}</div>`).join('')}</div>
@@ -681,7 +738,8 @@ function openAirport(fid, pid) {
     <div class="ap-top"><div class="ap-fl"><b>${esc(f.code)}</b><span>${f.date ? `${md(f.date)} ${wd(f.date)} · ` : ''}${esc(f.fromCode || f.from)} ${esc(f.dep)} → ${esc(f.toCode || f.to)} ${esc(f.arr)}</span></div>
       <button class="iconbtn" data-act="ap-close" aria-label="閉じる">${I.x}</button></div>
     ${pax.length > 1 ? `<div class="ap-who" role="tablist">${pax.map((x) => `<button role="tab" data-act="ap" data-f="${esc(f.id)}" data-p="${esc(x.id)}" aria-selected="${x.id === p.id}">${esc(x.nick || x.name)}</button>`).join('')}</div>` : ''}
-    <div class="ap-name"><b>${esc(p.name || p.nick || '')}</b>${p.seat ? `<span>座席 ${esc(p.seat)}</span>` : ''}</div>
+    <div class="ap-name"><b>${esc(p.name || p.nick || '')}</b><button class="ap-ed" data-act="edit" data-kind="pax" data-id="${esc(p.id)}" data-day="${esc(f.id)}" aria-label="座席・搭乗口を入れる">${I.pen}<span>座席・搭乗口</span></button></div>
+    ${seatGateRow(f, p, true)}
     <div class="ap-pass">${p.pass ? `<div class="ap-img" data-bin="${esc(p.pass.bin)}"><span class="spin"></span></div>` : ''}</div>
     <div class="ap-f"><span>eチケット番号</span>${p.tkt ? `<b class="xl">${tktHtml(p.tkt)}</b>${copyBtn(p.tkt, 'eチケット番号をコピー')}` : NEED}</div>
     <div class="ap-f"><span>予約番号</span>${f.pnr ? `<b class="xl">${pnrHtml(f.pnr)}</b>${copyBtn(f.pnr, '予約番号をコピー')}` : NEED}</div>
@@ -835,16 +893,65 @@ function lightboxGo(dir) {
   if (j !== i) { tr.scrollTo({ left: j * tr.clientWidth, behavior: 'smooth' }); buzz(); }
 }
 
+/* ================= 通貨換算 =================
+   手本: Google 検索の通貨換算カード（上に「HK$100 =」、その下に特大の円、入力欄2本はどちらを打っても反対側が変わる）
+   ＋ XE の換算画面のクイック金額。旅行中にすぐ開けるよう、上のバーの左端（両タブ共通）に置く。 */
+const FX_CUR_KEY = 'hkmo-fx-cur';
+function fxDefaultCur() {
+  try { const c = localStorage.getItem(FX_CUR_KEY); if (CUR[c]) return c; } catch (e) { /* ignore */ }
+  const d = S.data && S.data.days.find((x) => x.date === todayStr());
+  return d && d.city === 'マカオ' ? 'MOP' : 'HKD';
+}
+function openFx() {
+  const st = { cur: fxDefaultCur(), amt: 100 };
+  const sh = $('#sheet');
+  sh.innerHTML = `<div class="sh fxs" role="dialog" aria-label="通貨換算">
+    <div class="fx-top"><h3>円にすると</h3><button class="iconbtn" data-act="sheet-close" aria-label="閉じる">${I.x}</button></div>
+    <div class="fx-seg" role="tablist">${Object.keys(CUR).map((c) => `<button role="tab" data-fx-cur="${c}" aria-selected="${c === st.cur}"><b>${CUR[c].sym}</b><span>${CUR[c].name}</span></button>`).join('')}</div>
+    <div class="fx-card">
+      <div class="fx-eq num"></div>
+      <div class="fx-big"><b class="num"></b><span>円</span></div>
+      <label class="fx-in"><input class="num" data-side="loc" inputmode="decimal" autocomplete="off" aria-label="現地の金額"><span class="fx-u"></span></label>
+      <label class="fx-in"><input class="num" data-side="jpy" inputmode="numeric" autocomplete="off" aria-label="円"><span>円</span></label>
+    </div>
+    <div class="fx-chips">${[10, 50, 100, 500, 1000].map((n) => `<button data-fx-amt="${n}"><span class="fx-u"></span>${n.toLocaleString('ja-JP')}</button>`).join('')}</div>
+    <p class="fx-src"></p></div>`;
+  sh.hidden = false;
+  const loc = $('[data-side="loc"]', sh), jp = $('[data-side="jpy"]', sh);
+  const fmt = (n, d) => (isFinite(n) ? n.toLocaleString('ja-JP', { maximumFractionDigits: d }) : '');
+  const paint = (from) => {
+    const r = FX[st.cur];
+    if (from !== 'jpy') jp.value = st.amt ? fmt(Math.round(st.amt * r), 0) : '';
+    if (from !== 'loc') loc.value = st.amt ? fmt(st.amt, 2) : '';
+    $('.fx-eq', sh).textContent = `${CUR[st.cur].sym}${fmt(st.amt || 0, 2)} =`;
+    $('.fx-big b', sh).textContent = fmt(Math.round((st.amt || 0) * r), 0);
+    sh.querySelectorAll('.fx-u').forEach((u) => { u.textContent = CUR[st.cur].sym; });
+    sh.querySelectorAll('[data-fx-cur]').forEach((b) => b.setAttribute('aria-selected', b.dataset.fxCur === st.cur));
+    sh.querySelectorAll('[data-fx-amt]').forEach((b) => b.classList.toggle('on', Number(b.dataset.fxAmt) === st.amt));
+    $('.fx-src', sh).innerHTML = `<span>1 ${CUR[st.cur].sym} = <b class="num">${r.toFixed(2)}</b>円</span><span class="${FX.live ? 'live' : 'old'}">${FX.live ? `${fxDate(FX.at)} 更新` : `保存済みレート · ${fxDate(FX.at)}`}</span><span>${esc(FX.src)}</span>`;
+  };
+  const num = (v) => Number(String(v).replace(/[^\d.]/g, '')) || 0;
+  loc.addEventListener('input', () => { st.amt = num(loc.value); paint('loc'); });
+  jp.addEventListener('input', () => { st.amt = num(jp.value) / FX[st.cur]; paint('jpy'); });
+  sh.querySelector('.fxs').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-fx-cur]'), a = e.target.closest('[data-fx-amt]');
+    if (c) { st.cur = c.dataset.fxCur; try { localStorage.setItem(FX_CUR_KEY, st.cur); } catch (e2) { /* ignore */ } buzz(); paint(); }
+    if (a) { st.amt = Number(a.dataset.fxAmt); buzz(); paint(); }
+  });
+  paint();
+  loadFx(true).then(() => { if (sh.contains(loc)) paint(); });
+}
+
 /* ================= edit ================= */
 const SCHEMA = {
   hotel: { t: 'ホテル', f: [['name', '名前', 'text', true], ['city', '都市', 'opts', false, ['マカオ', '香港']], ['area', 'エリア'], [['nights', '泊数', 'num'], ['price', '1人あたり ¥', 'num']], ['fav', '本命', 'bool'], ['memo', 'ひとこと'],
     [['site', '予約先（例: Agoda）', 'text'], ['conf', '予約番号', 'text']], ['manage', '予約管理のURL']] },
   fbook: { t: '予約', f: [[['pnr', '予約番号', 'text'], ['order', '注文番号', 'text']], [['fare', '運賃', 'text'], ['cabin', 'クラス', 'text']], [['equip', '機材', 'text'], ['dur', '所要', 'text']],
     [['termFrom', '出発ターミナル', 'text'], ['termTo', '到着ターミナル', 'text']], [['bag', '受託手荷物', 'text'], ['seat', '座席', 'text']], [['meal', '機内食', 'text'], ['valid', '有効期限', 'text']],
-    [['paid', '支払額 合計 ¥', 'num'], ['payer', '購入', 'text']], [['ciOpenH', 'チェックイン開始（出発の何時間前）', 'num'], ['ciCloseM', '締切（何分前）', 'num']],
+    [['paid', '支払額 合計 ¥', 'num'], ['payer', '購入', 'text']], [['ciOpenH', 'チェックイン開始（出発の何時間前）', 'num'], ['ciCloseM', '締切（何分前）', 'num']], ['gateCloseM', '搭乗口の締切（出発の何分前）', 'num'],
     ['checkin', 'オンラインチェックインのURL'], ['manage', '予約管理のURL']] },
   fextra: { t: '注意・料金・公式', f: [['notes', '注意（1行に1つ）', 'lines'], ['fees', '料金内訳 1人分（例: 運賃 10630）', 'lines'], ['links', '公式リンク（例: 運賃規則 https://…）', 'lines']] },
-  pax: { t: '搭乗者', f: [[['nick', '呼び名', 'text', true], ['name', '氏名（ローマ字）', 'text']], ['tkt', 'eチケット番号', 'text'], ['seat', '座席（決まったら）', 'text']] },
+  pax: { t: '搭乗者', f: [[['nick', '呼び名', 'text', true], ['name', '氏名（ローマ字）', 'text']], ['tkt', 'eチケット番号', 'text'], [['seat', '座席（例: 32A）', 'text'], ['gate', '搭乗口（例: 23）', 'text']]] },
   spot: { t: 'スポット', f: [['name', '名前', 'text', true], ['area', 'エリア'], ['memo', 'ひとこと']] },
   item: { t: '予定', f: [[['time', '時刻', 'text'], ['name', '場所', 'text', true]], ['text', 'ひとこと'], ['move', 'ここまでの移動（例: バス 約1時間）']] },
   flight: { t: 'フライト', f: [[['code', '便名', 'text', true], ['date', '日付', 'date']], [['from', '出発', 'text'], ['dep', '時刻', 'text']], [['to', '到着', 'text'], ['arr', '時刻', 'text']], [['price', '¥/人', 'num'], ['who', '誰が', 'text']], [['status', '状態（例: 予約済み）', 'text'], ['pnr', '予約番号', 'text']]] },
@@ -894,11 +1001,13 @@ function openForm(kind, id, dayId) {
     const err = $('.sh-err', form);
     const flatReq = sc.f.flatMap((f) => (Array.isArray(f[0]) ? f : [f])).filter((f) => f[3]).map((f) => f[0]);
     if (flatReq.some((k) => !vals[k])) { err.hidden = false; err.textContent = '名前を入れてください'; return; }
-    ['nights', 'price', 'amount', 'paid', 'ciOpenH', 'ciCloseM'].forEach((k) => { if (k in vals) vals[k] = Number(String(vals[k]).replace(/[^\d.]/g, '')) || 0; });
+    ['nights', 'price', 'amount', 'paid', 'ciOpenH', 'ciCloseM', 'gateCloseM'].forEach((k) => { if (k in vals) vals[k] = Number(String(vals[k]).replace(/[^\d.]/g, '')) || 0; });
     if ('pnr' in vals) vals.pnr = vals.pnr.toUpperCase();
     // 空のままの欄は、もともと無かった項目なら保存しない（データを空欄だらけにしない）
     Object.keys(vals).forEach((k) => { const v = vals[k]; if (!(k in cur) && (v === '' || v === 0 || (Array.isArray(v) && !v.length))) delete vals[k]; });
     if ('tkt' in vals) vals.tkt = vals.tkt.replace(/[\s-]/g, '');
+    if ('seat' in vals && /^\s*\d{1,2}\s*[a-k]\s*$/i.test(vals.seat)) vals.seat = vals.seat.replace(/\s/g, '').toUpperCase();
+    if ('gate' in vals) vals.gate = vals.gate.replace(/^(gate|ゲート)\s*/i, '').toUpperCase();
     const ok = $('.ok', form); ok.disabled = true; ok.textContent = '保存中…'; err.hidden = true;
     // 場所ライブラリにない新しい場所は、座標を一度だけ調べて保存しておく
     if ((kind === 'item' || kind === 'spot' || kind === 'hotel') && vals.name && !libPlace(vals.name) && (!id || cur.name !== vals.name || !cur.lat)) {
@@ -992,6 +1101,7 @@ document.addEventListener('click', (e) => {
   if (a === 'lb-go') return lightboxGo(Number(el.dataset.dir));
   if (a === 'ap') { e.stopPropagation(); return openAirport(el.dataset.f, el.dataset.p); }
   if (a === 'ap-close') return closeAirport();
+  if (a === 'fx') { buzz(); return openFx(); }
   if (a === 'copy') { e.stopPropagation(); return copyText(el.dataset.v); }
   if (a === 'pass-add') { S.passTarget = { f: el.dataset.f, p: el.dataset.p }; const fi = $('#pass-file'); fi.value = ''; fi.click(); return; }
   if (a === 'pass-del') return armPassDelete(el);
