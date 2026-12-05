@@ -5,7 +5,7 @@
 /* ================= CONFIG（ストアはここ1箇所で差し替え） ================= */
 const CONFIG = {
   store: 'npoint',                       // 'npoint' | 'jsonblob'
-  npoint: { id: '993cacd68701ff56594a' },
+  npoint: { id: '' },                    // 合言葉が通ったあと GATE.box から復号して入れる
   jsonblob: { id: '' },
   cacheKey: 'hkmo-trip-v1',
 };
@@ -23,6 +23,14 @@ const STORES = {
   },
 };
 const store = STORES[CONFIG.store];
+
+/* 合言葉ゲート。合言葉は SHA-256 で照合し、ストアの id は合言葉から作った鍵で暗号化して置く
+   （ソースを読んでもストアの場所が分からないように）。作り直しは project/tools/store-id.mjs。 */
+const GATE = {
+  hash: 'af2ccfca5bb9547b40e725ee9474c213b4961ec495b5225b52aa61d668d4d3bf',
+  box: 'V6fmdjDZn8iIfrwt.eC4wXjKqpZ+ta+zpLxrZ65o/qTyJfRSHJbUr9HtD/PlqLf0J',
+  memo: 'hkmo-gate-v1',                  // 通った端末に鍵を覚えておく localStorage のキー
+};
 
 /* ================= icons ================= */
 const I = {
@@ -167,6 +175,7 @@ function renderPlan() {
         <svg class="pl" viewBox="0 0 64 18"><path d="M2 9h60" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 4"/><g transform="translate(22 0) rotate(90 9 9)">${I.plane.replace('<svg viewBox="0 0 24 24" fill="currentColor">', '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">')}</g></svg>
         <div class="pt"><b>${esc(f.arr)}</b><span>${esc(f.to)} ${esc(f.toCode || '')}</span></div></div>
       <div class="tk-bot"><span>${esc(f.who || '')}${f.status ? ` <span class="chip">${esc(f.status)}</span>` : ''}</span><span><b>${yen(f.price)}</b>/人</span></div>
+      ${f.pnr ? `<div class="tk-pnr"><span>予約番号</span><b>${esc(f.pnr).replace(/0/g, '<span class="z">0</span>')}</b></div>` : ''}
       ${edbar('flight', f.id)}</div>`;
   }).join('');
 
@@ -555,7 +564,7 @@ const SCHEMA = {
   hotel: { t: 'ホテル', f: [['name', '名前', 'text', true], ['city', '都市', 'opts', false, ['マカオ', '香港']], ['area', 'エリア'], [['nights', '泊数', 'num'], ['price', '1人あたり ¥', 'num']], ['fav', '本命', 'bool'], ['memo', 'ひとこと']] },
   spot: { t: 'スポット', f: [['name', '名前', 'text', true], ['area', 'エリア'], ['memo', 'ひとこと']] },
   item: { t: '予定', f: [[['time', '時刻', 'text'], ['name', '場所', 'text', true]], ['text', 'ひとこと'], ['move', 'ここまでの移動（例: バス 約1時間）']] },
-  flight: { t: 'フライト', f: [[['code', '便名', 'text', true], ['date', '日付', 'date']], [['from', '出発', 'text'], ['dep', '時刻', 'text']], [['to', '到着', 'text'], ['arr', '時刻', 'text']], [['price', '¥/人', 'num'], ['who', '誰が', 'text']], ['status', '状態（例: 予約済み）']] },
+  flight: { t: 'フライト', f: [[['code', '便名', 'text', true], ['date', '日付', 'date']], [['from', '出発', 'text'], ['dep', '時刻', 'text']], [['to', '到着', 'text'], ['arr', '時刻', 'text']], [['price', '¥/人', 'num'], ['who', '誰が', 'text']], [['status', '状態（例: 予約済み）', 'text'], ['pnr', '予約番号', 'text']]] },
   budget: { t: '予算', f: [['key', '項目', 'text', true], ['amount', '金額 ¥/人', 'num'], ['approx', '概算（約）', 'bool']] },
   day: { t: 'この日', f: [['title', 'タイトル', 'text', true], ['city', '泊まる都市', 'opts', false, ['マカオ', '香港']]] },
 };
@@ -729,7 +738,55 @@ async function refresh(silent) {
   }
 }
 
+/* ================= gate ================= */
+const te = new TextEncoder();
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const normPass = (s) => String(s || '').trim().normalize('NFC');
+const sha = async (str) => new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(str)));
+async function openBox(raw) {
+  const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  const [iv, ct] = GATE.box.split('.').map(unb64);
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, k, ct));
+}
+async function unlockWith(raw) {
+  try { CONFIG.npoint.id = await openBox(raw); return true; } catch (e) { return false; }
+}
+function showGate() {
+  const g = $('#gate'), f = $('form', g), inp = $('input', g), err = $('.gt-err', g);
+  document.documentElement.classList.remove('unlocked');
+  g.hidden = false;
+  return new Promise((resolve) => {
+    inp.addEventListener('input', () => { err.hidden = true; g.classList.remove('shake'); });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p = normPass(inp.value);
+      const ok = p && [...await sha(p)].map((x) => x.toString(16).padStart(2, '0')).join('') === GATE.hash;
+      const raw = ok && await sha('hkmo-store-v1:' + p);
+      if (!ok || !(await unlockWith(raw))) {
+        err.hidden = false; g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake');
+        inp.select(); buzz(); return;
+      }
+      try { localStorage.setItem(GATE.memo, b64(raw)); } catch (e2) { /* ignore */ }
+      inp.blur(); buzz();
+      document.documentElement.classList.add('unlocked');
+      g.classList.add('out');
+      setTimeout(() => { g.hidden = true; g.classList.remove('out'); }, 420);
+      resolve();
+    });
+    setTimeout(() => { if (!('ontouchstart' in window)) inp.focus(); }, 60);
+  });
+}
+async function gate() {
+  let raw = null;
+  try { raw = localStorage.getItem(GATE.memo); } catch (e) { /* ignore */ }
+  if (raw && await unlockWith(unb64(raw))) { document.documentElement.classList.add('unlocked'); return; }
+  try { localStorage.removeItem(GATE.memo); } catch (e) { /* ignore */ }
+  await showGate();
+}
+
 async function boot() {
+  await gate();   // 通るまでは本体（端末キャッシュ・ストア取得とも）に触れない
   $('#pn-gmap').innerHTML = I.ext; $('#pn-close').innerHTML = I.x; $('#pn-walica').innerHTML = I.wallet;
   $('#fab-walica').innerHTML = `${I.wallet}<span>Walica</span>`;
   renderFab();

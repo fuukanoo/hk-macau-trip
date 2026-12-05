@@ -346,3 +346,29 @@ footer a { color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ============ gate（合言葉） ============ */
+#gate { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: inherit;
+  background-color: var(--paper); background-image: radial-gradient(rgba(30, 43, 74, .07) 1px, transparent 1.2px); background-size: 22px 22px;
+  transition: opacity .4s var(--ease), transform .4s var(--ease); }
+#gate[hidden] { display: none; }
+#gate.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+html.unlocked #gate { display: none; }
+html:not(.unlocked) body > :not(#gate) { visibility: hidden; }
+.gt { width: min(100%, 340px); text-align: center; margin-top: -8vh; }
+.gt-date { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--red); }
+.gt h1 { margin: 6px 0 28px; font-size: 40px; line-height: 1.15; font-weight: 900; letter-spacing: .02em; }
+.gt-row { display: flex; gap: 8px; padding: 6px; background: var(--card); border-radius: 999px; box-shadow: var(--shadow); }
+.gt-row input { flex: 1; min-width: 0; height: 46px; border: 0; outline: none; background: none; padding: 0 16px; font: inherit; font-size: 17px; color: var(--ink); }
+.gt-row input::placeholder { color: var(--mute); }
+.gt-row button { flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--red); color: #fff; display: grid; place-items: center; transition: transform .15s var(--spring); }
+.gt-row button:active { transform: scale(.9); }
+.gt-row button svg { width: 22px; height: 22px; }
+.gt-err { margin-top: 12px; font-size: 13px; font-weight: 700; color: var(--red); }
+#gate.shake .gt-row { animation: gt-shake .4s var(--ease); }
+@keyframes gt-shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+/* 予約番号（搭乗券の下） */
+.tk-pnr { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+.tk-pnr b { font-family: var(--num); font-size: 18px; letter-spacing: .14em; color: var(--ink); user-select: all; -webkit-user-select: all; }
+.tk-pnr b .z { font-family: ui-monospace, 'SF Mono', Menlo, 'Roboto Mono', Consolas, monospace; font-variant-numeric: slashed-zero; font-feature-settings: "zero"; }  /* 0 と O を見分ける */

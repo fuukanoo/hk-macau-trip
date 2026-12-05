@@ -2,22 +2,26 @@
 
 公開ページ: https://fuukanoo.github.io/hk-macau-trip/
 
-URL を開くだけで閲覧でき、左下の ✎ から誰でも（ログインなしで）追加・編集・削除できる旅ページ。
+入口の合言葉を一度入れれば（その端末は次回から入力不要）、左下の ✎ から4人とも追加・編集・削除できる旅ページ。
+
+引き継ぎ資料は [`project/HANDOVER.md`](project/HANDOVER.md) から。
 
 ## 構成
 | ファイル | 役割 |
 |---|---|
 | `index.html` | 骨組み（タブ・地図パネル・ボタン） |
-| `app.js` | 描画・編集・保存。先頭の `CONFIG` でデータストアを切り替える |
+| `app.js` | 描画・編集・保存・合言葉ゲート。先頭の `CONFIG` でデータストアを切り替える |
 | `seed.js` | 初期データ。ストアに届かないときはこれ（または端末キャッシュ）で描画 |
 | `places.js` | 場所ライブラリ（座標・写真キー・エリア）と「にぎわいエリア」の定義 |
 | `style.css` | デザイン（紙の手帳の色 × Airbnb 的な写真カード） |
 | `assets/photos/` | Wikimedia Commons の写真（圧縮済み）と `credits.json`（出典） |
 | `assets/vendor/leaflet/` | Leaflet 1.9.4（同梱） |
+| `project/` | 引き継ぎ資料（HANDOVER・手本メモ・出典・再生成手順・伏字化した指示書と REPORT）と作業スクリプト |
 
 ## 共有データ
 - ストア: npoint.io（アカウント不要の JSON bin）
-- bin: https://api.npoint.io/993cacd68701ff56594a （GET で読み、POST で全体を置き換え）
+- bin の id は `app.js` の `GATE.box` に合言葉で暗号化して置いている（合言葉が通るまでストアには触れない）。GET で読み、POST で全体を置き換え
+- 合言葉・ストアの差し替え方は `project/regenerate.md`
 - 保存時は最新を読み直してから変更を当てて書き戻す（同時編集で他人の変更を消しにくくするため）
 - ストアを替えるときは `app.js` の `CONFIG.store` と `STORES` に1つ足すだけ（jsonblob 用の実装例あり）
 

@@ -12,8 +12,20 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500;9..40,700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
+<script>try{if(localStorage.getItem('hkmo-gate-v1'))document.documentElement.classList.add('unlocked')}catch(e){}</script>
 </head>
 <body>
+<div id="gate">
+  <form class="gt" autocomplete="off">
+    <div class="gt-date num">3/10 – 3/14</div>
+    <h1>香港・マカオ</h1>
+    <div class="gt-row">
+      <input type="password" name="pass" placeholder="合言葉" aria-label="合言葉" enterkeyhint="go" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit" aria-label="入る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="gt-err" hidden>ちがいます</div>
+  </form>
+</div>
 <header class="top" id="top">
   <div class="seg" id="seg" role="tablist" data-tab="plan">
     <span class="thumb"></span>
