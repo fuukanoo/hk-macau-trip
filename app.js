@@ -758,6 +758,14 @@ function showGate() {
   g.hidden = false;
   return new Promise((resolve) => {
     inp.addEventListener('input', () => { err.hidden = true; g.classList.remove('shake'); });
+    const eye = $('.gt-eye', g);
+    eye.addEventListener('click', () => {
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', show);
+      eye.setAttribute('aria-label', show ? '合言葉を隠す' : '合言葉を表示');
+      inp.focus(); buzz();
+    });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       const p = normPass(inp.value);
