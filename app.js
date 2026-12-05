@@ -1404,10 +1404,10 @@ async function boot() {
   const t = todayStr();
   if (h === 'shiori' || h === 'plan') { S.tab = h; if (hd) S.day = hd; } else if (t >= S.data.trip.start && t <= S.data.trip.end) S.tab = 'shiori';
   render();
+  // 為替: 起動時に1回取り直す（ストアの応答を待たずに並行で。取れたら円表示を描き直す。取れなければ保存済みレートのまま）
+  loadFx(true).then((fx) => { if (fx.live && $('#sheet').hidden) render(); });
   await refresh();
   prefetchPasses();
-  // 為替: 起動時に1回取り直す（取れたら円表示を描き直す。取れなければ保存済みレートのまま）
-  loadFx(true).then((fx) => { if (fx.live && $('#sheet').hidden) render(); });
   $('#pass-file').addEventListener('change', (e) => onPassFile(e.target.files && e.target.files[0]));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
