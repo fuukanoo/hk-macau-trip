@@ -34,6 +34,9 @@ const GATE = {
 
 /* ================= icons ================= */
 const I = {
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg>',
+  hanko: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.6 2.6L16.5 9"/></svg>',
   plane: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V8.5l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-6z"/></svg>',
   bus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 21v-3M16 21v-3"/><circle cx="8.5" cy="14.5" r=".6" fill="currentColor"/><circle cx="15.5" cy="14.5" r=".6" fill="currentColor"/></svg>',
   ferry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c1.5 1.3 3 1.3 4.5 0s3-1.3 4.5 0 3 1.3 4.5 0 3-1.3 4.5 0"/><path d="M4.5 15 3 11h18l-2 4M7 11V7h9l2 4M10 7V4"/></svg>',
@@ -754,7 +757,7 @@ function openPanel(ctx) {
   setTimeout(go, wasOpen ? 0 : (isDesktop() ? 480 : 380));
 }
 function closePanel() {
-  document.body.classList.remove('panel-open');
+  document.body.classList.remove('panel-open', 'sw-peek');
   $('#panel').setAttribute('aria-hidden', 'true');
   S.ctx = null;
   setTimeout(() => { if (!S.ctx) { document.body.classList.remove('pn-doc', 'pn-scroll'); $('#pn-body').innerHTML = ''; } }, 450);
@@ -1398,7 +1401,7 @@ async function commit(mutate, msg) {
     latest.updatedAt = Date.now();
     await store.save(latest);
     S.data = latest; cache(); setSync('ok');
-    render(); toast(msg); buzz();
+    render(); if (msg) toast(msg); buzz();
     return true;
   } catch (e) {
     console.error(e); setSync('off');
@@ -1463,36 +1466,56 @@ function candStatusLine(c) {
   const ds = addedDays(c); return ds.length ? `${I.check}${mdList(ds)} に追加済み` : '';
 }
 
-function candCard(c) {
+function candCard(c, mode) {
   const st = pickOf(c.id).st || '', v = VERD[c.verdict] || VERD['○'], p = candPlace(c), done = candStatusLine(c);
   const nophoto = !photosOf(p).length;
+  const r = typeof recOf === 'function' ? recOf(c) : null;
+  const night = r && r.kind === 'hotel' && st !== 'no' ? `<p class="rv-night">${I.bed}${esc(r.label)}</p>` : '';
+  const act = mode === 'no' ? `<button class="rv-back" data-act="rv-back" data-id="${esc(c.id)}">${I.undo}検討中に戻す</button>`
+    : mode === 'go' ? `<button class="rv-back go" data-act="rv-back" data-id="${esc(c.id)}">${I.undo}採用を取り消す</button>` : '';
   return `<article class="card rv-card ${st ? 'st-' + st : ''}" data-act="rv-open" data-id="${esc(c.id)}">
     <div style="position:relative">${carousel(c.name, p, '(min-width:720px) 220px, 50vw')}
       <span class="vd" style="--c:${v.c}" title="${esc(v.t)}">${esc(c.verdict)}</span>
-      ${st ? `<span class="rv-st ${st}">${STL[st]}</span>` : ''}${nophoto ? '<span class="rv-st nophoto">写真なし・未完成</span>' : ''}</div>
+      ${st === 'go' ? '<span class="rv-seal" title="採用">採用</span>' : st ? `<span class="rv-st ${st}">${STL[st]}</span>` : ''}${nophoto ? '<span class="rv-st nophoto">写真なし・未完成</span>' : ''}</div>
     <div class="meta"><h3>${esc(c.name)}</h3><p>${esc(c.verdictLine || '')}</p>
-      ${c.costLine ? `<p class="rv-cost num">${esc(c.costLine)}</p>` : ''}${done ? `<p class="rv-done">${done}</p>` : ''}</div></article>`;
+      ${c.costLine ? `<p class="rv-cost num">${esc(c.costLine)}</p>` : ''}${done ? `<p class="rv-done">${done}</p>` : ''}${night}${!done && st !== 'no' && typeof recChip === 'function' ? recChip(c) : ''}${act}</div></article>`;
 }
 
 function renderReview() {
-  const cat = S.rcat || 'hotel';
+  const cat = S.rcat || 'hotel', f = S.rfilter || 'all';
   const all = CANDS.filter((c) => c.cat === cat);
-  const ord = { go: 0, '': 1, no: 2 };
   const vo = { '◎': 0, '○': 1, '△': 2, '×': 3 };
-  const sorted = all.slice().sort((a, b) => (ord[pickOf(a.id).st || ''] - ord[pickOf(b.id).st || '']) || (vo[a.verdict] - vo[b.verdict]));
-  const cities = ['マカオ', '香港'].filter((ct) => sorted.some((c) => c.city === ct));
-  const groups = cities.map((ct) => {
-    const cs = sorted.filter((c) => c.city === ct);
+  const byV = (a, b) => vo[a.verdict] - vo[b.verdict];
+  const stOf = (c) => pickOf(c.id).st || '';
+  const nUndec = CANDS.filter((c) => !stOf(c)).length;
+  const cnt = (k) => all.filter((c) => (k === 'all' ? true : stOf(c) === (k === 'mid' ? '' : k))).length;
+  const cityGroups = (list, mode) => ['マカオ', '香港'].filter((ct) => list.some((c) => c.city === ct)).map((ct) => {
+    const cs = list.filter((c) => c.city === ct);
     return `<div class="rv-grp"><div class="sub" style="--c:${cityColor(ct)}"><i></i>${esc(ct)} · ${cs.length}</div>
-      <button class="rv-cmp" data-act="rv-cmp" data-city="${esc(ct)}">比べる${I.r}</button></div>
-      <div class="cards two rv">${cs.map(candCard).join('')}</div>`;
+      ${mode ? '' : `<button class="rv-cmp" data-act="rv-cmp" data-city="${esc(ct)}">比べる${I.r}</button>`}</div>
+      <div class="cards two rv">${cs.map((c) => candCard(c, mode)).join('')}</div>`;
   }).join('');
-  const nGo = CANDS.filter((c) => pickOf(c.id).st === 'go').length;
+  let body;
+  if (f === 'go' || f === 'no') {
+    const list = all.filter((c) => stOf(c) === f).sort(byV);
+    body = list.length ? cityGroups(list, f) : `<p class="rv-empty">${f === 'go' ? '採用した候補はまだありません' : '見送りにした候補はありません'}</p>`;
+  } else {
+    const go = all.filter((c) => stOf(c) === 'go').sort(byV), mid = all.filter((c) => !stOf(c)).sort(byV), no = all.filter((c) => stOf(c) === 'no');
+    body = (go.length ? `<div class="rv-gohead"><span class="rv-seal sm">採用</span><b>採用済み · ${go.length}</b><button class="rv-cmp" data-act="rv-filter" data-f="go">一覧${I.r}</button></div><div class="cards two rv rv-golist">${go.map((c) => candCard(c)).join('')}</div>` : '')
+      + cityGroups(mid)
+      + (no.length ? `<button class="rv-norow" data-act="rv-filter" data-f="no"><span>見送り ${no.length}件</span><em>見返す・検討中に戻す</em>${I.r}</button>` : '');
+  }
+  const nGo = CANDS.filter((c) => stOf(c) === 'go').length;
   const nSrc = Object.keys(CSRC).length;
+  const thumbs = CANDS.filter((c) => !stOf(c)).slice(0, 3).map((c) => photosOf(candPlace(c))[0]).filter(Boolean);
   return `<div class="view review">
     <section class="blk rv-top"><div class="h2row"><h2>検討</h2><small>${CANDS.length}候補 · 採用 ${nGo}</small></div>
+      <button class="sw-hero" data-act="sw-open" data-k="all" ${nUndec ? '' : 'disabled'}>
+        <span class="sw-fan">${thumbs.map((x, i) => `<i style="--i:${i}">${imgTag(x, '', '80px')}</i>`).join('')}</span>
+        <span class="sw-ht"><b>スワイプで決める</b><small>${nUndec ? `残り ${nUndec}件 · 右で採用 左で見送り` : '全部決まりました'}</small></span>${I.r}</button>
       <nav class="rv-cats" role="tablist">${RCATS.map(([k, l]) => { const n = CANDS.filter((c) => c.cat === k).length; return n ? `<button role="tab" data-act="rv-cat" data-k="${k}" aria-selected="${k === cat}">${l}<small class="num">${n}</small></button>` : ''; }).join('')}</nav>
-      ${groups || '<p class="rv-empty">候補はまだありません</p>'}
+      <div class="rv-filt" role="tablist">${[['all', 'すべて'], ['go', '採用'], ['no', '見送り']].map(([k, l]) => `<button data-act="rv-filter" data-f="${k}" aria-selected="${f === k}" class="${k}">${l}<small class="num">${cnt(k)}</small></button>`).join('')}</div>
+      ${body || '<p class="rv-empty">候補はまだありません</p>'}
     </section>
     <p class="rv-legend">${Object.entries(VERD).map(([k, v]) => `<span><i style="--c:${v.c}">${k}</i>${v.t}</span>`).join('')}</p>
     <p class="rv-note">判定は実体験の発信 ${nSrc}件を読んだ要約（4人・24歳・共有費は抑えめ、の物差し）</p>
@@ -1546,20 +1569,31 @@ function srcCard(s, c) {
     </div></div>`;
 }
 
+function srcBtn(id) { const s = CSRC[id]; return s ? `<button data-act="rv-jump" data-sid="${esc(s.id)}">${SRC_ICON[s.type] || '•'} ${esc(s.author || s.media || SRC_NAME[s.type])}</button>` : ''; }
 function candBody(c) {
   const st = pickOf(c.id).st || '', v = VERD[c.verdict] || VERD['○'];
   const srcs = (c.sources || []).map((k) => CSRC[k]).filter(Boolean);
   const exp = srcs.filter((s) => !s.secondary && s.type !== 'official').length;
   const facts = [['所要', (c.time || '').replace(/^所要\s*/, '')], ['ベスト', c.best], ['払い方', c.pay]].filter((x) => x[1]);
+  const more = [['営業', c.hours], ['定休', Array.isArray(c.closed) ? (c.closed.length ? c.closed.join('・') + '曜' : 'なし') : ''], ['混む時間', c.crowd], ['予約', c.reserve], ['アクセス', c.access],
+    ['部屋', c.rooms], ['朝食', c.breakfast], ['チェックイン', c.checkin], ['デポジット', c.deposit]].filter((x) => x[1]).map(([k, x]) => [k, typeof x === 'string' ? x : (x.text || x.note || JSON.stringify(x))]);
+  const pz = c.persona;
   return `<div class="rv-d">
     <div class="rv-seg" role="radiogroup" aria-label="ステータス">${['', 'go', 'no'].map((k) => `<button class="${k || 'mid'}" data-act="rv-st" data-id="${esc(c.id)}" data-st="${k}" aria-pressed="${st === k}">${STL[k]}</button>`).join('')}</div>
     ${st === 'go' ? adoptBox(c) : ''}
+    ${st !== 'no' && typeof recBox === 'function' ? recBox(c) : ''}
     <div class="rv-vd" style="--c:${v.c}"><b>${esc(c.verdict)}</b><div><strong>${esc(v.t)}</strong><span>${esc(c.verdictLine || '')}</span></div></div>
     ${facts.length ? `<div class="rv-facts">${facts.map(([k, x]) => `<div><small>${k}</small><b>${esc(x)}</b></div>`).join('')}</div>` : ''}
     ${(c.fit || []).length || (c.cautions || []).length ? `<div class="rv-tags">${(c.fit || []).map((x) => `<span class="ok">${esc(x)}</span>`).join('')}${(c.cautions || []).map((x) => `<span class="ng">${I.alert}${esc(x)}</span>`).join('')}</div>` : ''}
+    ${pz && pz.score ? `<div class="rv-sec rv-pz"><div class="rv-ah">${I.star}<span>4人に合うか</span><em>${personaDots(c)}</em></div>
+      <div class="rv-pzl">${(pz.good || []).map((x) => `<p class="ok">${I.check}${esc(x)}</p>`).join('')}${(pz.bad || []).map((x) => `<p class="ng">${I.alert}${esc(x)}</p>`).join('')}</div></div>` : ''}
+    ${more.length ? `<dl class="rv-more">${more.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : ''}
     ${costBlock(c)}
-    ${(c.voices || []).length ? `<div class="rv-sec"><div class="rv-ah">${I.steps}<span>実体験の声</span><em>${exp}件の発信から</em></div>
-      <ul class="rv-voices">${c.voices.map((x) => { const s = CSRC[x.src]; return `<li><span>${esc(x.text)}</span>${s ? `<button data-act="rv-jump" data-sid="${esc(s.id)}">${SRC_ICON[s.type] || '•'} ${esc(s.author || s.media || SRC_NAME[s.type])}</button>` : ''}</li>`; }).join('')}</ul></div>` : ''}
+    ${(c.pitfalls || []).length ? `<div class="rv-sec"><div class="rv-ah">${I.alert}<span>注意・落とし穴</span><em>実際の失敗談から</em></div>
+      <ul class="rv-voices pit">${c.pitfalls.map((x) => `<li><span>${esc(x.text)}</span>${srcBtn(x.src)}</li>`).join('')}</ul></div>` : ''}
+    ${(c.voices || []).length ? `<div class="rv-sec"><div class="rv-ah">${I.steps}<span>実体験の声</span><em>${c.voices.length}件 · ${exp}件の発信から</em></div>
+      <ul class="rv-voices">${c.voices.map((x) => `<li><span>${esc(x.text)}</span>${srcBtn(x.src)}</li>`).join('')}</ul></div>` : ''}
+    ${c.official ? `<a class="rv-off" href="${esc(c.official)}" target="_blank" rel="noopener"><i>公</i><span>公式サイト</span><small>${esc((() => { try { return new URL(c.official).hostname.replace(/^www\./, ''); } catch (e) { return ''; } })())}</small>${I.ext}</a>` : ''}
     ${srcs.length ? `<div class="rv-sec"><div class="rv-ah">${I.img}<span>出典</span><em>${srcs.length}件 · 横にスワイプ</em></div>
       <div class="sc-strip">${srcs.map((s) => srcCard(s, c)).join('')}</div></div>` : ''}
   </div>`;
@@ -1570,7 +1604,7 @@ function costBlock(c) {
   if (!c || !(c.costs || []).length) return '';
   const rng = (x) => `${yen(x.jpy)}${x.jpyMax && x.jpyMax !== x.jpy ? '〜' + yen(x.jpyMax).slice(1) : ''}`;
   return `<div class="rv-sec rv-cost-b"><div class="rv-ah">${I.yen}<span>費用と体験</span><em>1人あたり</em></div>
-    <ul class="rv-costs">${c.costs.map((x) => `<li><span>${esc(x.label)}</span><b class="num">${x.jpy === 0 && !x.jpyMax ? '無料' : rng(x)}</b>${x.local ? `<small class="num">${esc(x.local)}</small>` : ''}</li>`).join('')}</ul></div>`;
+    <ul class="rv-costs">${c.costs.map((x) => `<li><span>${esc(x.label)}</span><b class="num">${x.jpy === 0 && !x.jpyMax ? '無料' : rng(x)}</b>${x.local || x.date ? `<small class="num">${esc([x.local, x.date ? x.date.replace('-', '/') + '時点' : ''].filter(Boolean).join(' · '))}</small>` : ''}</li>`).join('')}</ul></div>`;
 }
 
 /* ---------- 埋め込み（開いたときだけ読む。読めなければリンクカードのまま） ---------- */
@@ -1710,7 +1744,7 @@ document.addEventListener('click', (e) => {
   if (a === 'rv-cat') { S.rcat = el.dataset.k; buzz(); return render(); }
   if (a === 'rv-open' || a === 'rv-open-c') { if (e.target.closest('.nav')) return; if (a === 'rv-open-c') closeSheet(); return openCand(el.dataset.id); }
   if (a === 'rv-cmp') { buzz(); return openCompare(el.dataset.city); }
-  if (a === 'rv-st') return setCandStatus(el.dataset.id, el.dataset.st);
+  if (a === 'rv-st') { const id = el.dataset.id, st = el.dataset.st, cur = pickOf(id).st || ''; if (st === cur) return; if (st === 'go') return adoptFromList(id); if (!st || cur === 'go') { if (cur === 'go' && st === 'no') { unpick(id, ''); reject(id); return toast('見送りにしました（しおりからも外しました）'); } return unpick(id); } reject(id); return toast('見送りにしました'); }
   if (a === 'rv-add') return toggleCandDay(el.dataset.id, el.dataset.day);
   if (a === 'rv-inn') return setInn(el.dataset.id);
   if (a === 'rv-embed') { buzz(); return loadEmbed(el.dataset.sid); }
