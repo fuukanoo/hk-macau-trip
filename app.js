@@ -53,6 +53,8 @@ const I = {
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>',
   l: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>',
   drop: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5c-3.2 4.3-5.5 7.4-5.5 10.2a5.5 5.5 0 0 0 11 0c0-2.8-2.3-5.9-5.5-10.2z"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+  expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   r: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
   qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4h-1"/></svg>',
@@ -258,6 +260,34 @@ function openWx() {
   document.body.classList.add('panel-open');
   $('#panel').setAttribute('aria-hidden', 'false');
 }
+
+
+/* ================= 具体的な場所（FOLLOWUP-9） =================
+   手本: Apple マップの屋内マップ付き場所カード（「何階・どの目印」を1行で、公式マップは下のカードで開く）
+        ＋ Google 翻訳の「全画面表示」（英語の正式名称を大きく出して、現地の人に見せて聞く）
+   データは guide.js の window.LOCS（公式の記述だけ。出典と取得日つき）。 */
+function locBlock(id) {
+  const L = (window.LOCS || {})[id]; if (!L) return '';
+  return `<div class="loc">
+    <div class="loc-h">${I.pin || I.map}<b>${esc(L.ja)}</b></div>
+    ${L.mark ? `<p class="loc-mk">目印 · ${esc(L.mark)}</p>` : ''}
+    ${L.en ? `<button class="loc-en" data-act="loc-show" data-id="${esc(id)}"><span lang="en">${esc(L.en)}</span><em>${I.expand || I.r}見せる</em></button>` : ''}
+    ${(L.maps || []).length ? `<div class="loc-maps">${L.maps.map((m) => m.img
+      ? `<a class="loc-map img" href="${esc(m.u)}" target="_blank" rel="noopener"><img src="${esc(m.img)}" alt="${esc(m.t)}" loading="lazy"><span><b>${esc(m.t)}</b><small>${esc(m.pub)}</small></span></a>`
+      : `<a class="loc-map" href="${esc(m.u)}" target="_blank" rel="noopener"><i class="loc-kind">${m.kind === 'pdf' ? 'PDF' : '地図'}</i><span><b>${esc(m.t)}</b><small>${esc(m.pub)}</small></span>${I.ext}</a>`).join('')}</div>` : ''}
+    ${L.gap ? `<p class="loc-gap">${esc(L.gap)}</p>` : ''}
+  </div>`;
+}
+/* 見せる画面: 英語の正式名称を大きく。下に日本語。タップで閉じる */
+function showLoc(id) {
+  const L = (window.LOCS || {})[id]; if (!L) return;
+  buzz();
+  let o = $('#loc-show');
+  if (!o) { o = document.createElement('div'); o.id = 'loc-show'; o.setAttribute('role', 'dialog'); document.body.appendChild(o); o.addEventListener('click', () => { o.classList.remove('on'); }); }
+  o.innerHTML = `<div class="ls-in"><small>Excuse me, where is…</small><b lang="en">${esc(L.en)}</b>${L.enSub ? `<span lang="en">${esc(L.enSub)}</span>` : ''}<p>${esc(L.ja)}</p><em>タップで閉じる</em></div>`;
+  requestAnimationFrame(() => o.classList.add('on'));
+}
+const locSrcIds = (ids) => [...new Set(ids.filter(Boolean).flatMap((id) => ((window.LOCS || {})[id] || {}).src || []))];
 
 /* ================= state ================= */
 const S = { data: null, tab: 'plan', day: null, credits: {}, ctx: null, online: true };
@@ -741,6 +771,12 @@ function openItem(id) {
   $('#pn-body').innerHTML = scrollMode(fareBox(f.it) + candMini(candOf(f.it)));
 }
 /* 場所パネルの下: ここまでの移動の運賃（一覧は円の1行だけ、内訳と現地通貨はここで段階開示） */
+function moveLocs(mv) {
+  const ids = Object.entries(window.LOCS || {}).filter(([, L]) => L.move && mv && new RegExp(L.move).test(mv)).map(([k]) => k);
+  if (!ids.length) return '';
+  const srcs = locSrcIds(ids);
+  return ids.map(locBlock).join('') + `<details class="fl-src"><summary>出典（公式）</summary><ul>${srcs.map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a><small> · ${esc(x.at)} 取得</small></li>`).join('')}</ul></details>`;
+}
 function fareBox(it) {
   const fr = parseFare(it.fare);
   if (!it.move && !fr) return '';
@@ -748,7 +784,7 @@ function fareBox(it) {
     <div class="fb-h">${moveIcon(it.move)}<span>ここまでの移動</span></div>
     <div class="fb-main"><b>${esc(it.move || '')}</b>${fr ? `<span class="fb-yen num">${esc(fareYen(it.fare))}</span>` : ''}</div>
     ${fr && fr.cur !== 'JPY' && fr.amt ? `<div class="fb-loc num">${esc(localTxt(fr))}${fr.per === '人' ? '/人' : '/' + esc(fr.per)} · 1${CUR[fr.cur].sym} = ${FX[fr.cur].toFixed(2)}円（${fxDate(FX.at)}）</div>` : ''}
-    ${it.fareNote ? `<p class="fb-note">${esc(it.fareNote)}</p>` : ''}</div>`;
+    ${it.fareNote ? `<p class="fb-note">${esc(it.fareNote)}</p>` : ''}${moveLocs(it.move)}</div>`;
 }
 function openThing(kind, id) {
   buzz();
@@ -1117,6 +1153,7 @@ function flowBody(fl) {
         ${ci ? `<span class="st-ci ${ci.cls}">${esc(ci.st)}</span>` : ''}
         ${(st.bring || []).length ? `<div class="st-bring">${st.bring.map((b) => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
         ${st.tip ? `<p class="st-tip">${esc(st.tip)}</p>` : ''}
+        ${st.loc ? locBlock(st.loc) : ''}
         ${live}
         ${st.place || link ? `<div class="st-act">${st.place && PLACE_BY_K[st.place] ? `<button class="st-map" data-act="flow-map" data-id="${esc(fl.id)}" data-place="${esc(st.place)}" data-name="${esc(st.at)}">${I.map}<span>地図</span></button>` : ''}${link}</div>` : ''}
       </div>${more ? `<div class="st-more">${more}</div>` : ''}</li>`;
@@ -1129,7 +1166,7 @@ function flowBody(fl) {
     </div>
     <ol class="fl-st">${steps}</ol>
     <p class="fl-note">「頃」は目安。円は ${fxDate(FX.at)} のレート（1HK$=${FX.HKD.toFixed(2)}円）で換算</p>
-    <details class="fl-src"><summary>出典（公式）</summary><ul>${srcLinks(srcs).map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a></li>`).join('')}</ul></details>
+    <details class="fl-src"><summary>出典（公式）</summary><ul>${srcLinks(srcs).map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a></li>`).join('')}${locSrcIds(fl.steps.map((st) => st.loc)).map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a><small> · 場所 · ${esc(x.at)} 取得</small></li>`).join('')}</ul></details>
   </div>`;
 }
 /* 港珠澳大橋バスは予約が要るか（結論→根拠→運賃）。手本: Google 検索の強調スニペット（結論を大きく、根拠を箇条で） */
@@ -1686,6 +1723,7 @@ document.addEventListener('click', (e) => {
   if (a === 'ap') { e.stopPropagation(); return openAirport(el.dataset.f, el.dataset.p); }
   if (a === 'ap-close') return closeAirport();
   if (a === 'fx') { buzz(); return openFx(); }
+  if (a === 'loc-show') { e.stopPropagation(); return showLoc(el.dataset.id); }
   if (a === 'wx') { e.stopPropagation(); return openWx(); }
   if (a === 'flow') { e.stopPropagation(); return openFlow(el.dataset.id); }
   if (a === 'flow-map') { e.stopPropagation(); buzz(); return flowMap(el.dataset.id, el.dataset.place, el.dataset.name); }

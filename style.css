@@ -905,3 +905,30 @@ body.pn-scroll #pn-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webk
 .wx-note svg { width: 15px; height: 15px; flex: none; margin-top: 3px; color: var(--gold); }
 .wx-note.sub { font-size: 11.5px; color: var(--mute); margin-top: 6px; }
 @media (max-width: 380px) { .wx-r { grid-template-columns: 52px 28px 1fr 28px 54px 28px; gap: 5px; } }
+
+/* ===== 具体的な場所（FOLLOWUP-9 · 手本: Apple マップの屋内場所カード＋Google 翻訳の全画面表示） ===== */
+.loc { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(196,154,58,.09); }
+.loc-h { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; line-height: 1.5; }
+.loc-h svg { width: 15px; height: 15px; flex: none; margin-top: 3px; color: var(--gold); }
+.loc-mk { margin: 3px 0 0 21px !important; font-size: 12px; color: var(--ink-2); }
+.loc-en { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: var(--card); text-align: left; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.loc-en em { display: inline-flex; align-items: center; gap: 3px; font-style: normal; font-size: 11px; font-weight: 700; color: var(--gold); white-space: nowrap; }
+.loc-en em svg { width: 12px; height: 12px; }
+.loc-maps { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.loc-map { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; }
+.loc-map > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.loc-map b { font-size: 12.5px; }
+.loc-map small { font-size: 11px; color: var(--mute); }
+.loc-map > svg { width: 14px; height: 14px; color: var(--mute); flex: none; }
+.loc-kind { flex: none; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; font-style: normal; font-family: var(--num); font-size: 10.5px; font-weight: 800; color: #fff; background: var(--teal); }
+.loc-map.img img { width: 56px; height: 42px; object-fit: cover; border-radius: 6px; flex: none; }
+.loc-gap { margin: 6px 0 0 !important; font-size: 11px; color: var(--mute); }
+.fare-box .loc { margin-top: 12px; }
+#loc-show { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 24px; background: rgba(255,253,248,.98); opacity: 0; pointer-events: none; transition: opacity .2s; }
+#loc-show.on { opacity: 1; pointer-events: auto; }
+.ls-in { max-width: 640px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
+.ls-in small { font-size: 15px; color: var(--mute); }
+.ls-in b { font-size: clamp(30px, 8.5vw, 56px); line-height: 1.15; color: var(--ink); }
+.ls-in span { font-size: 20px; color: var(--ink-2); }
+.ls-in p { margin: 6px 0 0; font-size: 15px; color: var(--ink-2); }
+.ls-in em { font-style: normal; font-size: 12px; color: var(--mute); margin-top: 18px; }
