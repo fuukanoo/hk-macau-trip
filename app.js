@@ -52,6 +52,7 @@ const I = {
   map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/></svg>',
   l: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>',
+  drop: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5c-3.2 4.3-5.5 7.4-5.5 10.2a5.5 5.5 0 0 0 11 0c0-2.8-2.3-5.9-5.5-10.2z"/></svg>',
   r: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>',
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
   qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 17v4h-1"/></svg>',
@@ -130,6 +131,133 @@ function fareYen(s) {
   return `${f.cur === 'JPY' ? '' : '約'}${yen(Math.round(toJpy(f.cur, f.amt) / 10) * 10)}${f.per === '人' ? '' : '/' + f.per}`;
 }
 const localTxt = (f) => (f.cur === 'JPY' ? yen(f.amt) : `${CUR[f.cur].sym}${f.amt.toLocaleString('ja-JP')}`);
+
+/* ================= 天気（FOLLOWUP-10） =================
+   手本: Apple「天気」の10日間予報（曜日・アイコン・最低—最高と、旅程全体の幅の中での温度バー）。
+   既定は同梱の平年値（weather.js）。旅行日が Open-Meteo の予報範囲（今日から16日）に入ったら、その日だけ実予報を上乗せする。
+   予報は端末に保存し、取れないときは平年値に戻る（48時間より古い予報は使わない）。 */
+const WX_KEY = 'hkmo-wx-v1';
+let WXF = (() => { try { return JSON.parse(localStorage.getItem(WX_KEY)) || {}; } catch (e) { return {}; } })();   // { 'mo|2027-03-10': {hi, lo, code, pop, at} }
+const hkToday = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);   // 現地（UTC+8）の今日
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+function wxLoc(day) { return (window.WX.byDate || {})[day.date] || (day.city === 'マカオ' ? 'mo' : 'hk'); }
+function wxNormal(loc, date) {
+  const mdk = String(date).slice(5);
+  return ((window.WX.normals || {})[loc] || []).find((n) => mdk >= n.from && mdk <= n.to) || null;
+}
+/* その日の天気: 予報（新しいものがあれば）＞平年値。{ kind: 'fc'|'nm', hi, lo, sky, ... } */
+function wxOf(day) {
+  if (!window.WX || !day) return null;
+  const loc = wxLoc(day), f = WXF[loc + '|' + day.date];
+  if (f && Date.now() - f.at < 48 * 36e5 && f.hi != null) return { kind: 'fc', loc, hi: f.hi, lo: f.lo, sky: wmoSky(f.code), pop: f.pop, at: f.at, note: window.WX.note[day.date] };
+  const n = wxNormal(loc, day.date);
+  return n ? { kind: 'nm', loc, ...n, note: window.WX.note[day.date] } : null;
+}
+/* WMO の天気コード → アイコン */
+function wmoSky(c) {
+  if (c == null) return 'cloud';
+  if (c <= 1) return 'sun';
+  if (c === 2) return 'part';
+  if (c === 3) return 'cloud';
+  if (c === 45 || c === 48) return 'fog';
+  if (c >= 95) return 'storm';
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+  return 'cloud';
+}
+const SKY_JA = { sun: '晴れ', part: '晴れ時々くもり', cloud: 'くもり', fog: '霧', rain: '雨', storm: '雷雨', snow: '雪' };
+/* アイコン（Apple 天気のように色つき: 太陽は金、雲は灰青、雨は藍） */
+function wxIcon(sky) {
+  const cloud = '<path d="M7 18.5h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 10.2a4.2 4.2 0 0 0 0 8.3z" fill="#AEB6C6"/>';
+  const sun = (cx, cy, r) => `<g fill="none" stroke="#E2A93B" stroke-width="2" stroke-linecap="round"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#F2C14E"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => { const t = a * Math.PI / 180, r1 = r + 2.2, r2 = r + 4; return `<path d="M${(cx + r1 * Math.cos(t)).toFixed(1)} ${(cy + r1 * Math.sin(t)).toFixed(1)}L${(cx + r2 * Math.cos(t)).toFixed(1)} ${(cy + r2 * Math.sin(t)).toFixed(1)}"/>`; }).join('')}</g>`;
+  const drops = '<g stroke="#3D5BA9" stroke-width="2" stroke-linecap="round"><path d="M8.5 20.5l-1 2M12.5 20.5l-1 2M16.5 20.5l-1 2"/></g>';
+  const body = {
+    sun: sun(12, 12, 4.6),
+    part: sun(9, 8.5, 3.4) + '<path d="M9 19.5h9a3.6 3.6 0 0 0 .5-7.15A5 5 0 0 0 9 11.6a3.95 3.95 0 0 0 0 7.9z" fill="#AEB6C6" stroke="#FFFDF8" stroke-width="1.2"/>',
+    cloud,
+    fog: cloud + '<path d="M5 21h14M7 23h10" stroke="#AEB6C6" stroke-width="1.8" stroke-linecap="round"/>',
+    rain: '<g transform="translate(0 -2.5)">' + cloud + '</g>' + drops,
+    storm: '<g transform="translate(0 -2.5)">' + cloud + '</g><path d="M12.5 16.5l-2.5 4h3l-2 3.5" fill="none" stroke="#E2A93B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    snow: '<g transform="translate(0 -2.5)">' + cloud + '</g><g fill="#3D5BA9"><circle cx="8.5" cy="21" r="1.1"/><circle cx="12.5" cy="22" r="1.1"/><circle cx="16.5" cy="21" r="1.1"/></g>',
+  }[sky] || cloud;
+  return `<svg class="wx-ic" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+}
+const deg = (v) => `${Math.round(v)}°`;
+/* 予報の取得: 旅行日のうち予報範囲に入った日だけ。地点ごとに1回。3時間以内に取ったものがあれば取り直さない */
+async function loadWx() {
+  if (!window.WX || !S.data || !S.data.days.length) return false;
+  const today = hkToday(), last = addDays(today, 15);
+  const want = {};
+  S.data.days.forEach((d) => { if (d.date >= today && d.date <= last) (want[wxLoc(d)] = want[wxLoc(d)] || []).push(d.date); });
+  let got = false;
+  await Promise.all(Object.entries(want).map(async ([loc, dates]) => {
+    if (dates.every((dt) => WXF[loc + '|' + dt] && Date.now() - WXF[loc + '|' + dt].at < 3 * 36e5)) return;
+    const L = window.WX.loc[loc]; dates.sort();
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${L.lat}&longitude=${L.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FHong_Kong&start_date=${dates[0]}&end_date=${dates[dates.length - 1]}`;
+    try {
+      const j = await (await fetch(u, { cache: 'no-store' })).json();
+      const D = j.daily || {}, at = Date.now();
+      (D.time || []).forEach((dt, i) => { if (D.temperature_2m_max[i] != null) { WXF[loc + '|' + dt] = { hi: D.temperature_2m_max[i], lo: D.temperature_2m_min[i], code: D.weather_code[i], pop: (D.precipitation_probability_max || [])[i], at }; got = true; } });
+    } catch (e) { /* 平年値のまま */ }
+  }));
+  if (got) try { localStorage.setItem(WX_KEY, JSON.stringify(WXF)); } catch (e) { /* ignore */ }
+  return got;
+}
+/* 日セレクタのチップ内（日付の上）: アイコン＋最高/最低。無い日も同じ高さの空きを置く */
+function wxChip(day) {
+  const w = wxOf(day);
+  if (!w) return '<span class="dc-wx" aria-hidden="true"></span>';
+  return `<span class="dc-wx ${w.kind}" title="${w.kind === 'fc' ? '予報' : '平年値'} ${deg(w.hi)}/${deg(w.lo)}">${wxIcon(w.sky)}<i class="num">${deg(w.hi)}<em>/${deg(w.lo)}</em></i></span>`;
+}
+/* しおりの日ヘッダー: アイコン・ラベル（平年値／予報）・最高最低・旅程全体の幅の中の温度バー（Apple 天気の手本） */
+function tripTempRange() {
+  const ws = S.data.days.map(wxOf).filter(Boolean);
+  if (!ws.length) return null;
+  return { min: Math.min(...ws.map((w) => w.lo)), max: Math.max(...ws.map((w) => w.hi)) };
+}
+function tbar(w, R) {
+  const span = Math.max(1, R.max - R.min), l = ((w.lo - R.min) / span) * 100, r = ((R.max - w.hi) / span) * 100;
+  return `<span class="tbar"><i style="left:${l.toFixed(1)}%;right:${r.toFixed(1)}%"></i></span>`;
+}
+function wxHead(day) {
+  const w = wxOf(day), R = tripTempRange();
+  if (!w || !R) return '';
+  const lab = w.kind === 'fc' ? '予報' : `平年値 · ${w.span}`;
+  return `<button class="wxline ${w.kind}" data-act="wx" aria-label="天気の詳細">${wxIcon(w.sky)}
+    <span class="wl-lab">${esc(lab)}</span>
+    <span class="wl-t num"><small>最低</small>${deg(w.lo)}</span>${tbar(w, R)}<span class="wl-t num"><small>最高</small>${deg(w.hi)}</span>
+    ${w.kind === 'fc' && w.pop != null ? `<span class="wl-pop num">${I.drop}${Math.round(w.pop)}%</span>` : ''}
+    <span class="go">${I.r}</span></button>`;
+}
+/* 詳細: Apple 天気の「10日間の天気予報」リストを旅程5日で再現。出典・ラベルもここに */
+function openWx() {
+  buzz();
+  const R = tripTempRange(); if (!R) return;
+  const anyFc = S.data.days.some((d) => (wxOf(d) || {}).kind === 'fc');
+  S.ctx = { wx: 1 };
+  document.body.classList.add('pn-doc');
+  $('#pn-name').textContent = '旅行中の天気';
+  $('#pn-sub').textContent = anyFc ? '予報が出た日は予報、それ以外は平年値' : '平年値（例年の気温）· 予報はまだ出ていない';
+  $('#pn-strip').innerHTML = '';
+  const rows = S.data.days.map((d, i) => {
+    const w = wxOf(d); if (!w) return '';
+    return `<li class="wx-r ${d.id === S.day ? 'cur' : ''}">
+      <span class="wx-d"><b>${i === 0 ? 'DAY1' : 'DAY' + (i + 1)}</b><small>${md(d.date)} ${wd(d.date)}</small></span>
+      <span class="wx-s">${wxIcon(w.sky)}${w.kind === 'fc' && w.pop != null ? `<em class="num">${Math.round(w.pop)}%</em>` : ''}</span>
+      <span class="wx-c"><b>${esc(window.WX.loc[w.loc].name)}</b><small>${w.kind === 'fc' ? '予報' : '平年値'}${w.note ? ' · ' + esc(w.note) : ''}</small></span>
+      <span class="wx-lo num">${deg(w.lo)}</span>${tbar(w, R)}<span class="wx-hi num">${deg(w.hi)}</span></li>`;
+  }).join('');
+  const used = [...new Set(S.data.days.map(wxOf).filter(Boolean).map((w) => (w.kind === 'fc' ? 'om' : w.src)))];
+  $('#pn-body').innerHTML = `<div class="wx">
+    <ol class="wx-list">${rows}</ol>
+    ${anyFc ? '' : `<p class="wx-note">${I.alert}<span>3月中旬の平年値（1991–2020年の平均）で、予報ではない。出発の約2週間前から、その日は自動で実際の予報に切り替わる。</span></p>`}
+    <p class="wx-note sub">香港は5日ごとの平年値、マカオは3月の平年値（5日ごとの公表がない）。くもりのアイコンは平年の雲量（7割以上）から。</p>
+    <details class="fl-src" open><summary>出典</summary><ul>${used.map((k) => window.WX.src[k]).filter(Boolean).map((x) => `<li><a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>${x.at ? `<small> · ${esc(x.at)} 取得</small>` : ''}</li>`).join('')}</ul></details>
+  </div>`;
+  $('#pn-body').scrollTop = 0;
+  document.body.classList.add('panel-open');
+  $('#panel').setAttribute('aria-hidden', 'false');
+}
 
 /* ================= state ================= */
 const S = { data: null, tab: 'plan', day: null, credits: {}, ctx: null, online: true };
@@ -329,7 +457,7 @@ function renderShiori() {
   const dayFlights = d.flights.filter((f) => f.date === day.date).sort((a, b) => String(a.dep).localeCompare(String(b.dep)));
 
   const chips = d.days.map((x, i) => `<button class="dchip ${x.date === today ? 'today' : ''}" role="tab" style="--c:${DAYC[i % DAYC.length]}" data-act="day" data-id="${esc(x.id)}" aria-selected="${x.id === day.id}">
-    <small>DAY${i + 1}</small><b>${parseD(x.date).getDate()}</b><span>${wd(x.date)}</span></button>`).join('');
+    ${wxChip(x)}<small>DAY${i + 1}</small><b>${parseD(x.date).getDate()}</b><span>${wd(x.date)}</span></button>`).join('');
 
   const items = day.items.map((it, i) => {
     const p = placeOf(it), ph = photosOf(p)[0];
@@ -352,6 +480,7 @@ function renderShiori() {
   return `<div class="view shiori" style="--c:${c}">
     <nav class="daybar" role="tablist">${chips}</nav>
     <div class="dayhead"><div><h2>${esc(day.title || day.city || '')}</h2><p>${md(day.date)} ${wd(day.date)}${day.city ? ` · ${esc(day.city)}` : ''}</p></div>${edbar('day', day.id)}</div>
+    ${wxHead(day)}
     ${dayTotal(day)}
     <p class="edhint">編集モード · 保存すると全員に反映</p>
     ${dayFlights.length ? `<div class="day-flights">${dayFlights.map((f) => ticketHtml(f, true)).join('')}</div>` : ''}
@@ -1557,6 +1686,7 @@ document.addEventListener('click', (e) => {
   if (a === 'ap') { e.stopPropagation(); return openAirport(el.dataset.f, el.dataset.p); }
   if (a === 'ap-close') return closeAirport();
   if (a === 'fx') { buzz(); return openFx(); }
+  if (a === 'wx') { e.stopPropagation(); return openWx(); }
   if (a === 'flow') { e.stopPropagation(); return openFlow(el.dataset.id); }
   if (a === 'flow-map') { e.stopPropagation(); buzz(); return flowMap(el.dataset.id, el.dataset.place, el.dataset.name); }
   if (a === 'prep') { e.stopPropagation(); return togglePrep(el.dataset.id); }
@@ -1684,6 +1814,7 @@ async function boot() {
   render();
   // 為替: 起動時に1回取り直す（ストアの応答を待たずに並行で。取れたら円表示を描き直す。取れなければ保存済みレートのまま）
   loadFx(true).then((fx) => { if (fx.live && $('#sheet').hidden) render(); });
+  loadWx().then((got) => { if (got && $('#sheet').hidden) render(); });   // 天気: 予報範囲に入った日だけ上乗せ（取れなければ平年値のまま）
   await refresh();
   prefetchPasses();
   $('#pass-file').addEventListener('change', (e) => onPassFile(e.target.files && e.target.files[0]));
