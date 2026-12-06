@@ -384,6 +384,7 @@ function openSwipe(cat) {
 }
 function closeSwipe() {
   const el = $('#sw'); el.hidden = true; el.innerHTML = ''; document.documentElement.classList.remove('sw-on'); document.body.classList.remove('sw-peek');
+  if (SW.cat && SW.cat !== 'all') S.rcat = SW.cat;   // 絞って決めていたカテゴリの一覧に戻る
   history.replaceState(null, '', '#review'); render();
 }
 function drawSwipe() {

@@ -1488,7 +1488,8 @@ function renderReview() {
   const byV = (a, b) => vo[a.verdict] - vo[b.verdict];
   const stOf = (c) => pickOf(c.id).st || '';
   const nUndec = CANDS.filter((c) => !stOf(c)).length;
-  const cnt = (k) => all.filter((c) => (k === 'all' ? true : stOf(c) === (k === 'mid' ? '' : k))).length;
+  // 採用・見送りの数は全カテゴリ通し（一覧も全カテゴリを並べる）
+  const cnt = (k) => (k === 'all' ? all.length : CANDS.filter((c) => stOf(c) === k).length);
   const cityGroups = (list, mode) => ['マカオ', '香港'].filter((ct) => list.some((c) => c.city === ct)).map((ct) => {
     const cs = list.filter((c) => c.city === ct);
     return `<div class="rv-grp"><div class="sub" style="--c:${cityColor(ct)}"><i></i>${esc(ct)} · ${cs.length}</div>
@@ -1497,8 +1498,11 @@ function renderReview() {
   }).join('');
   let body;
   if (f === 'go' || f === 'no') {
-    const list = all.filter((c) => stOf(c) === f).sort(byV);
-    body = list.length ? cityGroups(list, f) : `<p class="rv-empty">${f === 'go' ? '採用した候補はまだありません' : '見送りにした候補はありません'}</p>`;
+    const list = CANDS.filter((c) => stOf(c) === f).sort(byV);
+    body = list.length ? RCATS.filter(([k]) => list.some((c) => c.cat === k)).map(([k, l]) => {
+      const cs = list.filter((c) => c.cat === k);
+      return `<div class="rv-grp"><div class="sub rv-catsub"><i></i>${esc(l)} · ${cs.length}</div></div><div class="cards two rv">${cs.map((c) => candCard(c, f)).join('')}</div>`;
+    }).join('') : `<p class="rv-empty">${f === 'go' ? '採用した候補はまだありません' : '見送りにした候補はありません'}</p>`;
   } else {
     const go = all.filter((c) => stOf(c) === 'go').sort(byV), mid = all.filter((c) => !stOf(c)).sort(byV), no = all.filter((c) => stOf(c) === 'no');
     body = (go.length ? `<div class="rv-gohead"><span class="rv-seal sm">採用</span><b>採用済み · ${go.length}</b><button class="rv-cmp" data-act="rv-filter" data-f="go">一覧${I.r}</button></div><div class="cards two rv rv-golist">${go.map((c) => candCard(c)).join('')}</div>` : '')
@@ -1513,7 +1517,7 @@ function renderReview() {
       <button class="sw-hero" data-act="sw-open" data-k="all" ${nUndec ? '' : 'disabled'}>
         <span class="sw-fan">${thumbs.map((x, i) => `<i style="--i:${i}">${imgTag(x, '', '80px')}</i>`).join('')}</span>
         <span class="sw-ht"><b>スワイプで決める</b><small>${nUndec ? `残り ${nUndec}件 · 右で採用 左で見送り` : '全部決まりました'}</small></span>${I.r}</button>
-      <nav class="rv-cats" role="tablist">${RCATS.map(([k, l]) => { const n = CANDS.filter((c) => c.cat === k).length; return n ? `<button role="tab" data-act="rv-cat" data-k="${k}" aria-selected="${k === cat}">${l}<small class="num">${n}</small></button>` : ''; }).join('')}</nav>
+      <nav class="rv-cats" role="tablist">${RCATS.map(([k, l]) => { const n = CANDS.filter((c) => c.cat === k).length; return n ? `<button role="tab" data-act="rv-cat" data-k="${k}" aria-selected="${k === cat && f === 'all'}">${l}<small class="num">${n}</small></button>` : ''; }).join('')}</nav>
       <div class="rv-filt" role="tablist">${[['all', 'すべて'], ['go', '採用'], ['no', '見送り']].map(([k, l]) => `<button data-act="rv-filter" data-f="${k}" aria-selected="${f === k}" class="${k}">${l}<small class="num">${cnt(k)}</small></button>`).join('')}</div>
       ${body || '<p class="rv-empty">候補はまだありません</p>'}
     </section>
@@ -1741,7 +1745,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (a === 'day-map') return dayMap();
-  if (a === 'rv-cat') { S.rcat = el.dataset.k; buzz(); return render(); }
+  if (a === 'rv-cat') { S.rcat = el.dataset.k; S.rfilter = 'all'; buzz(); return render(); }
   if (a === 'rv-open' || a === 'rv-open-c') { if (e.target.closest('.nav')) return; if (a === 'rv-open-c') closeSheet(); return openCand(el.dataset.id); }
   if (a === 'rv-cmp') { buzz(); return openCompare(el.dataset.city); }
   if (a === 'rv-st') { const id = el.dataset.id, st = el.dataset.st, cur = pickOf(id).st || ''; if (st === cur) return; if (st === 'go') return adoptFromList(id); if (!st || cur === 'go') { if (cur === 'go' && st === 'no') { unpick(id, ''); reject(id); return toast('見送りにしました（しおりからも外しました）'); } return unpick(id); } reject(id); return toast('見送りにしました'); }
