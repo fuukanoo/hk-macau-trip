@@ -1823,8 +1823,23 @@ async function refresh(silent) {
 const te = new TextEncoder();
 const b64 = (u8) => btoa(String.fromCharCode(...u8));
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const normPass = (s) => String(s || '').trim().normalize('NFC');
+function passCandidates(value) {
+  const original = value.trim().normalize('NFC');
+  if (!original) return [];
+  const width = original.replace(/[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A\uFF66-\uFF9F]+/g,
+    (run) => run.normalize('NFKC')).normalize('NFC');
+  const hira = width.replace(/[\u30A1-\u30F6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  const kata = width.replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60));
+  return [...new Set([original, width, hira, kata])];
+}
 const sha = async (str) => new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(str)));
+async function findGateKey(value) {
+  for (const candidate of passCandidates(value)) {
+    const hash = [...await sha(candidate)].map((x) => x.toString(16).padStart(2, '0')).join('');
+    if (hash === GATE.hash) return sha('hkmo-store-v1:' + candidate);
+  }
+  return null;
+}
 async function openBox(raw) {
   const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
   const [iv, ct] = GATE.box.split('.').map(unb64);
@@ -1840,23 +1855,33 @@ function showGate() {
   return new Promise((resolve) => {
     inp.addEventListener('input', () => { err.hidden = true; g.classList.remove('shake'); });
     const eye = $('.gt-eye', g);
+    let composing = false;
+    inp.addEventListener('compositionstart', () => { composing = true; });
+    inp.addEventListener('compositionend', () => { composing = false; });
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (composing || e.isComposing || e.keyCode === 229)) {
+        // IMEにはEnterを渡し、フォームへの伝播だけを止める。
+        e.stopPropagation();
+        const blockSubmit = (submit) => { submit.preventDefault(); submit.stopImmediatePropagation(); };
+        f.addEventListener('submit', blockSubmit, { capture: true });
+        setTimeout(() => f.removeEventListener('submit', blockSubmit, true), 0);
+      }
+    });
     eye.addEventListener('click', () => {
-      const show = inp.type === 'password';
-      inp.type = show ? 'text' : 'password';
+      const show = !inp.classList.toggle('gt-masked');
       eye.setAttribute('aria-pressed', show);
-      eye.setAttribute('aria-label', show ? '合言葉を隠す' : '合言葉を表示');
       inp.focus(); buzz();
     });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const p = normPass(inp.value);
-      const ok = p && [...await sha(p)].map((x) => x.toString(16).padStart(2, '0')).join('') === GATE.hash;
-      const raw = ok && await sha('hkmo-store-v1:' + p);
-      if (!ok || !(await unlockWith(raw))) {
+      if (composing) return;
+      const raw = await findGateKey(inp.value);
+      if (!raw || !(await unlockWith(raw))) {
         err.hidden = false; g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake');
         inp.select(); buzz(); return;
       }
       try { localStorage.setItem(GATE.memo, b64(raw)); } catch (e2) { /* ignore */ }
+      inp.value = '';
       inp.blur(); buzz();
       document.documentElement.classList.add('unlocked');
       g.classList.add('out');

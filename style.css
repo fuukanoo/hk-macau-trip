@@ -370,6 +370,7 @@ html:not(.unlocked) body > :not(#gate) { visibility: hidden; }
 .gt-row { display: flex; gap: 8px; padding: 6px; background: var(--card); border-radius: 999px; box-shadow: var(--shadow); }
 .gt-row input { flex: 1; min-width: 0; height: 46px; border: 0; outline: none; background: none; padding: 0 16px; font: inherit; font-size: 17px; color: var(--ink); }
 .gt-row input::placeholder { color: var(--mute); }
+.gt-row .gt-masked { -webkit-text-security: disc; }
 .gt-row .gt-eye { flex: none; width: 40px; height: 46px; margin-right: -6px; display: grid; place-items: center; color: var(--mute); background: none; transition: color .15s, transform .15s var(--spring); }
 .gt-row .gt-eye:active { transform: scale(.85); }
 .gt-row .gt-eye svg { width: 21px; height: 21px; }
